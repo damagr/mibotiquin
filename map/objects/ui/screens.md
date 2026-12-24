@@ -1,0 +1,51 @@
+---
+type: object
+cluster: ui
+universe: live
+status: verified
+verified: 2026-12-24 @ 1fad896
+description: Compose screens and the Activity-scoped HomeViewModel orchestrating most actions
+entity: app/src/main/java/com/mibotiquin/presentation/ui/screen/home/HomeViewModel.kt
+---
+
+# Screens & shared ViewModel
+
+Five screens (`SetupScreen`, `HomeScreen`, `ScannerScreen`, `ExpiringProductsScreen`, `SettingsScreen`) plus components (`ProductCard`, `AddProductSheet`, `SearchBar`, `CabinetDialogs`, `UpdateDialogs`, `BackupFolderPicker`) and theme. One Activity-scoped `HomeViewModel` (656 lines) serves Home, Settings and Expiring; `LocalTransferViewModel` serves device transfer; `ScannerViewModel` serves scanning.
+
+## Why this shape
+
+Sharing one `HomeViewModel` keeps active cabinet, product sheet, update state and dialogs consistent across routes (`AppNavHost.kt:54-60`, `:110-125`). `HomeViewModel` is the action hub: cabinet CRUD, product add/edit/quantity/delete, search/filter/sort, share/import/export, families, alert settings, update flow (`HomeViewModel.kt:291-545`, `:549-643`). ViewModels call domain use cases/repository directly; there is no separate presentation layer.
+
+## Shape
+
+- State via `MutableStateFlow`/`StateFlow`; product list filtered/sorted in `HomeViewModel` with accent-insensitive search (`HomeViewModel.kt:646-656`).
+- `HomeViewModel` dependencies are the long constructor (`HomeViewModel.kt:41-58`); adding a use case means editing the constructor and `DiContainer` factory.
+- Setup start logic: `isFirstRun` → `setup` route; completing writes `isFirstRun=false` (`AppNavHost.kt:52`, `:64-73`).
+- Theme: `presentation/ui/theme/` Color/Theme/Typography/Shapes; brand strings in `res/values/strings.xml`.
+
+Citations: `app/src/main/java/com/mibotiquin/presentation/ui/screen/home/HomeViewModel.kt:41`, `app/src/main/java/com/mibotiquin/presentation/navigation/AppNavHost.kt:48`, `app/src/main/java/com/mibotiquin/presentation/ui/screen/settings/SettingsScreen.kt:1`
+
+## Connected to
+
+- **owns:** user-facing state, dialogs, toasts, share sheet launches.
+- **owned-by:** [app wiring](../platform/app-wiring.md) creates and routes ViewModels.
+- **joins:** [inventory](../inventory/CONTEXT.md) use cases; [backup format](../transfer/backup-format.md) via Home/Settings; [expiry alerts](../notifications/expiry-alerts.md) silence/delete/open; [auto-update](../platform/auto-update.md) dialogs; [barcode lookup](../platform/barcode-lookup.md) scanner handoff.
+- **looks-like-but-is-not:** domain logic; screens do not touch DAOs.
+
+## If you change this
+
+- **Hits:** `AppNavHost` savedStateHandle keys and route wiring; `DiContainer.viewModelFactory`; shared `HomeViewModel` affects Home, Settings and Expiring at once; `SettingsScreen.kt` (1041 lines) bundles several settings sub-screens.
+- **Does not hit:** Room schema or repository rules unless the action calls them.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| user | Compose UI |
+| ViewModels | collect flows, invoke use cases |
+| `FileProvider` share sheet | cache files from transfer manager |
+
+## See
+
+- Source: `app/src/main/java/com/mibotiquin/presentation/ui/screen/home/HomeViewModel.kt`
+- Source: `app/src/main/java/com/mibotiquin/presentation/navigation/AppNavHost.kt`
