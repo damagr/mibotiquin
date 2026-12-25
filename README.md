@@ -85,8 +85,6 @@ El menú abre cada apartado:
 
 MIT — libre para uso personal y comercial.
 
-Icono: "Farmacia" de [Freepik](https://www.flaticon.es/icono-gratis/farmacia_2180406) (Flaticon).
-
 ---
 
 > **Hecho con calma** para esos momentos en los que cada segundo cuenta. 💚

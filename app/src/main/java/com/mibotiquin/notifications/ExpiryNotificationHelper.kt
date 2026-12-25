@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.mibotiquin.R
 import com.mibotiquin.MainActivity
 import com.mibotiquin.domain.model.ExpiryStatus
 import com.mibotiquin.domain.model.ProductUiModel
@@ -88,7 +89,7 @@ object ExpiryNotificationHelper {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(content)
             .setPriority(
@@ -134,7 +135,7 @@ object ExpiryNotificationHelper {
         if (extra > 0) inbox.addLine("y $extra más")
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("${products.size} productos requieren atención")
             .setContentText(shown.joinToString(" · ") { it.product.name } + if (extra > 0) "…" else "")
             .setStyle(inbox)

@@ -34,7 +34,7 @@ Citations: `app/src/main/java/com/mibotiquin/presentation/ui/screen/home/HomeVie
 
 ## If you change this
 
-- **Hits:** `AppNavHost` savedStateHandle keys and route wiring; `DiContainer.viewModelFactory`; shared `HomeViewModel` affects Home, Settings and Expiring at once; `SettingsScreen.kt` (1041 lines) bundles several settings sub-screens.
+- **Hits:** `AppNavHost` savedStateHandle keys and route wiring; `DiContainer.viewModelFactory`; shared `HomeViewModel` affects Home, Settings and Expiring at once; `SettingsScreen.kt` (1036 lines) bundles several settings sub-screens.
 - **Does not hit:** Room schema or repository rules unless the action calls them.
 
 ## Surfaces
