@@ -27,18 +27,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,22 +59,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.mibotiquin.R
 import com.mibotiquin.domain.model.Cabinet
 import com.mibotiquin.domain.model.Category
 import com.mibotiquin.domain.model.ExpiryStatus
 import com.mibotiquin.domain.model.ProductUiModel
 import com.mibotiquin.presentation.ui.components.AddProductSheet
+import com.mibotiquin.presentation.ui.components.BodyText
+import com.mibotiquin.presentation.ui.components.IconTile
 import com.mibotiquin.presentation.ui.components.MonthYearPickerDialog
 import com.mibotiquin.presentation.ui.components.PillChip
+import com.mibotiquin.presentation.ui.components.PrimaryButton
 import com.mibotiquin.presentation.ui.components.ProductCard
 import com.mibotiquin.presentation.ui.components.SearchBar
 
@@ -80,6 +83,7 @@ fun HomeScreen(
     onOpenScanner: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenExpiring: () -> Unit = {},
+    onManageCabinets: () -> Unit = {},
     scannedCn: String? = null,
     scannedName: String? = null,
     scannedExpiry: String? = null,
@@ -130,6 +134,9 @@ fun HomeScreen(
     }
     BackHandler(enabled = searchOpen, onBack = closeSearch)
 
+    // Botiquín vacío: ni filtros ni botón flotante, la propia pantalla invita a añadir
+    val firstUse = products.isEmpty() && query.isBlank() && filter == ProductFilter.ALL
+
     var restocking by remember { mutableStateOf<ProductUiModel?>(null) }
 
     Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
@@ -144,6 +151,8 @@ fun HomeScreen(
                     cabinets = cabinets,
                     activeCabinet = activeCabinet,
                     onSelect = viewModel::selectCabinet,
+                    onCreate = { viewModel.onShowCreateCabinet(true) },
+                    onManage = onManageCabinets,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = { if (searchOpen) closeSearch() else searchOpen = true }) {
@@ -175,7 +184,7 @@ fun HomeScreen(
             }
 
             // Filtros por estado y por familia — combinables con la búsqueda
-            Row(
+            if (!firstUse) Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
@@ -219,7 +228,7 @@ fun HomeScreen(
             )
         }
 
-        ExtendedFloatingActionButton(
+        if (!firstUse) ExtendedFloatingActionButton(
             onClick = onOpenScanner,
             // Material oculta el texto a los lectores de pantalla: el nombre va en el icono
             icon = { Icon(Icons.Filled.Add, contentDescription = "Añadir producto") },
@@ -321,15 +330,16 @@ private fun CabinetHeader(
     cabinets: List<Cabinet>,
     activeCabinet: Cabinet?,
     onSelect: (String) -> Unit,
+    onCreate: () -> Unit,
+    onManage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val canSwitch = cabinets.size > 1
 
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
-                .clickable(enabled = canSwitch, onClickLabel = "Cambiar botiquín") { expanded = true }
+                .clickable(onClickLabel = "Cambiar de botiquín") { expanded = true }
                 .defaultMinSize(minHeight = 48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -342,17 +352,20 @@ private fun CabinetHeader(
                     .weight(1f, fill = false)
                     .semantics { heading() }
             )
-            if (canSwitch) Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             cabinets.forEach { cabinet ->
                 DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = cabinet.name,
-                            color = if (cabinet.id == activeCabinet?.id) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurface
-                        )
+                    text = { Text(cabinet.name, style = MaterialTheme.typography.titleMedium) },
+                    trailingIcon = {
+                        if (cabinet.id == activeCabinet?.id) {
+                            Icon(
+                                Icons.Filled.Check,
+                                contentDescription = "En uso",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     },
                     onClick = {
                         expanded = false
@@ -360,6 +373,21 @@ private fun CabinetHeader(
                     }
                 )
             }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Nuevo botiquín") },
+                onClick = {
+                    expanded = false
+                    onCreate()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Gestionar botiquines") },
+                onClick = {
+                    expanded = false
+                    onManage()
+                }
+            )
         }
     }
 }
@@ -472,52 +500,31 @@ private fun EmptyState(
     filter: ProductFilter,
     onAddProduct: () -> Unit
 ) {
-    // Mensaje según el filtro activo (los filtros de estado no sugieren "añadir")
-    val filteredMessage: String? = if (query.isNotBlank()) null else when (filter) {
-        ProductFilter.UPCOMING -> "No hay productos próximos a caducar"
-        ProductFilter.EXPIRED -> "No hay productos caducados"
-        ProductFilter.EMPTY -> "No hay productos agotados"
-        ProductFilter.ALL -> null
+    // Solo un botiquín vacío de verdad invita a añadir; un filtro sin resultados, no
+    val firstUse = query.isBlank() && filter == ProductFilter.ALL
+    val (title, text) = when {
+        query.isNotBlank() -> "Sin resultados" to "No hay nada que se llame «$query» en este botiquín."
+        filter == ProductFilter.UPCOMING -> "Nada por caducar" to "Ningún producto caduca en los próximos tres meses."
+        filter == ProductFilter.EXPIRED -> "Nada caducado" to "Todo lo de este botiquín está en fecha."
+        filter == ProductFilter.EMPTY -> "Nada agotado" to "Aquí verás lo que tengas que volver a comprar."
+        else -> "Este botiquín está vacío" to "Añade lo primero que tengas a mano: la app busca el nombre por el código de la caja."
     }
-
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Medication,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                modifier = Modifier.size(80.dp)
+        IconTile(if (query.isNotBlank()) Icons.Filled.SearchOff else Icons.Filled.Medication)
+        Text(title, style = MaterialTheme.typography.headlineSmall)
+        BodyText(text)
+        if (firstUse) {
+            PrimaryButton(
+                "Añadir el primer producto",
+                onClick = onAddProduct,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
             )
-            Text(
-                text = filteredMessage
-                    ?: if (query.isBlank())
-                        stringResource(R.string.empty_no_products)
-                    else
-                        stringResource(R.string.empty_no_results, query),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (filteredMessage == null && query.isBlank()) {
-                Text(
-                    text = stringResource(R.string.empty_add_first),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 32.dp)
-                )
-                androidx.compose.material3.FilledTonalButton(
-                    onClick = onAddProduct,
-                    modifier = Modifier.padding(top = 8.dp)
-                ) {
-                    Text(text = "Escanear código de barras", style = MaterialTheme.typography.labelLarge)
-                }
-            }
         }
     }
 }

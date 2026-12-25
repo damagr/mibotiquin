@@ -1,8 +1,14 @@
 package com.mibotiquin.di
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 class PreferencesManager(context: Context) {
 
@@ -41,6 +47,24 @@ class PreferencesManager(context: Context) {
             prefs.edit().putString(KEY_BACKUP_FOLDER_NAME, value).apply()
         }
 
+    /** Guarda la carpeta elegida; false si el proveedor no permite conservar el permiso */
+    fun saveBackupFolder(context: Context, uri: Uri): Boolean = try {
+        context.contentResolver.takePersistableUriPermission(
+            uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        )
+        backupFolderUri = uri.toString()
+        backupFolderDisplayName = readBackupFolderName(context)
+        true
+    } catch (_: SecurityException) {
+        false
+    }
+
+    /** Nombre actual de la carpeta de copias; null si no hay o no se puede leer */
+    fun readBackupFolderName(context: Context): String? = runCatching {
+        backupFolderUri?.let { DocumentFile.fromTreeUri(context, Uri.parse(it))?.name }
+    }.getOrNull()
+
     fun clearBackupFolder() {
         prefs.edit()
             .remove(KEY_BACKUP_FOLDER_URI)
@@ -78,10 +102,15 @@ class PreferencesManager(context: Context) {
         )
     }
 
+    /** Cambia con cada estado de aviso guardado: las preferencias no son observables por sí solas */
+    private val _notifStateChanges = MutableStateFlow(0)
+    val notifStateChanges: StateFlow<Int> = _notifStateChanges.asStateFlow()
+
     fun setNotifState(productId: Long, status: String, timestamp: Long, silenced: Boolean) {
         prefs.edit()
             .putString("$KEY_NOTIF_STATE_PREFIX$productId", "$status|$timestamp|${if (silenced) 1 else 0}")
             .apply()
+        _notifStateChanges.update { it + 1 }
     }
 
     fun clearNotifState(productId: Long) {

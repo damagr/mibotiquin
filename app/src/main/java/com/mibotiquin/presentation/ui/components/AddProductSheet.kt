@@ -2,43 +2,32 @@ package com.mibotiquin.presentation.ui.components
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,11 +46,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mibotiquin.domain.model.Category
 import com.mibotiquin.domain.model.ProductUiModel
@@ -122,7 +108,6 @@ fun AddProductSheet(
     }
     // Familia rápida: diálogo para crear sin salir del sheet
     var showQuickFamilyDialog by rememberSaveable { mutableStateOf(false) }
-    var quickFamilyName by rememberSaveable { mutableStateOf("") }
 
     // Launcher para abrir prospecto CIMA en navegador
     val openProspectoLauncher = rememberLauncherForActivityResult(
@@ -282,23 +267,14 @@ fun AddProductSheet(
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f)
                     )
-                    Row(
-                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { quantity-- }, enabled = quantity > 0) {
-                            Icon(Icons.Filled.Remove, contentDescription = "Quitar uno")
-                        }
-                        Text(
-                            text = quantity.toString(),
-                            style = MaterialTheme.typography.titleLarge,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.widthIn(min = 28.dp)
-                        )
-                        IconButton(onClick = { quantity++ }) {
-                            Icon(Icons.Filled.Add, contentDescription = "Añadir uno")
-                        }
-                    }
+                    StepperPill(
+                        value = quantity.toString(),
+                        onMinus = { quantity-- },
+                        onPlus = { quantity++ },
+                        minusLabel = "Quitar uno",
+                        plusLabel = "Añadir uno",
+                        minusEnabled = quantity > 0
+                    )
                 }
                 // Marcar como agotado de golpe (solo tiene sentido con un producto ya guardado)
                 if (existing != null && quantity > 1) {
@@ -319,10 +295,7 @@ fun AddProductSheet(
                             )
                         }
                         TextButton(
-                            onClick = {
-                                quickFamilyName = ""
-                                showQuickFamilyDialog = true
-                            },
+                            onClick = { showQuickFamilyDialog = true },
                             modifier = Modifier.height(40.dp)
                         ) { Text("Nueva") }
                     }
@@ -337,33 +310,20 @@ fun AddProductSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Acción principal: si falta algo, el propio botón dice qué
-                Button(
+                PrimaryButton(
+                    text = when {
+                        name.isBlank() -> "Escribe el nombre para guardar"
+                        expiryMillis == null -> "Elige el mes para guardar"
+                        existing != null -> "Guardar cambios"
+                        else -> "Guardar"
+                    },
                     onClick = {
                         expiryMillis?.let {
                             onSave(currentBarcode, name.trim(), category, quantity, it, isNonPerishable)
                         }
                     },
-                    enabled = canSave,
-                    shape = RoundedCornerShape(18.dp),
-                    // Desactivado, el texto es una instrucción: tiene que leerse bien
-                    colors = ButtonDefaults.buttonColors(
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                ) {
-                    Text(
-                        text = when {
-                            name.isBlank() -> "Escribe el nombre para guardar"
-                            expiryMillis == null -> "Elige el mes para guardar"
-                            existing != null -> "Guardar cambios"
-                            else -> "Guardar"
-                        },
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
+                    enabled = canSave
+                )
                 // Solo en modo nuevo: guardar y dejar el formulario listo para el siguiente
                 if (existing == null && onSaveAndContinue != null && canSave) {
                     TextButton(
@@ -390,60 +350,30 @@ fun AddProductSheet(
         }
     }
 
-    // Confirmación de borrado
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Eliminar producto") },
-            text = { Text("¿Eliminar \"${existing?.product?.name}\" de tu botiquín? Esta acción no se puede deshacer.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDelete?.invoke()
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) { Text("Eliminar") }
+        ConfirmDeleteDialog(
+            title = "Eliminar producto",
+            text = "¿Eliminar «${existing?.product?.name}»? No se puede deshacer.",
+            onConfirm = {
+                showDeleteConfirm = false
+                onDelete?.invoke()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancelar") }
-            }
+            onDismiss = { showDeleteConfirm = false }
         )
     }
 
-    // Diálogo familia rápida (crear sin salir del sheet)
+    // Familia nueva sin salir del formulario: se crea y queda elegida
     if (showQuickFamilyDialog) {
-        AlertDialog(
-            onDismissRequest = { showQuickFamilyDialog = false },
-            title = { Text("Nueva familia") },
-            text = {
-                OutlinedTextField(
-                    value = quickFamilyName,
-                    onValueChange = { quickFamilyName = it },
-                    label = { Text("Nombre de la familia") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    modifier = Modifier.fillMaxWidth()
-                )
+        NameDialog(
+            title = "Nueva familia",
+            label = "Nombre (Curas, Niños…)",
+            confirmLabel = "Crear",
+            onConfirm = {
+                onAddFamily(it)
+                categoryDisplayName = it
+                showQuickFamilyDialog = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val name = quickFamilyName.trim()
-                        if (name.isNotBlank()) {
-                            // Crear + auto-seleccionar (el chip aparece al actualizarse la lista)
-                            onAddFamily(name)
-                            categoryDisplayName = name
-                            showQuickFamilyDialog = false
-                        }
-                    }
-                ) { Text("Crear") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showQuickFamilyDialog = false }) { Text("Cancelar") }
-            }
+            onDismiss = { showQuickFamilyDialog = false }
         )
     }
 }
@@ -475,39 +405,12 @@ private fun YearRow(title: String, subtitle: String?, year: Int, onYearChange: (
 /** Rejilla de meses (3 filas × 4). Los medicamentos caducan por MES, así que no se elige día. */
 @Composable
 private fun MonthGrid(selected: Int?, onSelect: (Int) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier.selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        MONTH_SHORT_NAMES.chunked(4).forEachIndexed { rowIndex, rowMonths ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowMonths.forEachIndexed { colIndex, label ->
-                    val month = rowIndex * 4 + colIndex + 1
-                    val isSelected = selected == month
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) colors.primary else colors.surfaceVariant)
-                            .selectable(
-                                selected = isSelected,
-                                role = Role.RadioButton,
-                                onClick = { onSelect(month) }
-                            )
-                            .defaultMinSize(minHeight = 48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (isSelected) colors.onPrimary else colors.onSurface
-                        )
-                    }
-                }
-            }
-        }
-    }
+    ChoiceGrid(
+        labels = MONTH_SHORT_NAMES,
+        columns = 4,
+        selectedIndex = selected?.minus(1),
+        onSelect = { onSelect(it + 1) }
+    )
 }
 
 /** Diálogo de mes/año. Sin mes preseleccionado: hay que elegirlo mirando la caja. */

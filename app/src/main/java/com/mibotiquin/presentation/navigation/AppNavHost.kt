@@ -2,9 +2,9 @@ package com.mibotiquin.presentation.navigation
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,11 +12,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navDeepLink
+import androidx.navigation.navArgument
 import com.mibotiquin.MiBotiquinApplication
 import com.mibotiquin.presentation.ui.components.CreateCabinetDialog
 import com.mibotiquin.presentation.ui.components.DeleteCabinetDialog
@@ -29,6 +30,7 @@ import com.mibotiquin.presentation.ui.screen.home.HomeViewModel
 import com.mibotiquin.presentation.ui.screen.scanner.ScannerScreen
 import com.mibotiquin.presentation.ui.screen.scanner.ScannerViewModel
 import com.mibotiquin.presentation.ui.screen.settings.SettingsScreen
+import com.mibotiquin.presentation.ui.screen.settings.SettingsSection
 import com.mibotiquin.presentation.ui.screen.setup.SetupScreen
 import com.mibotiquin.ui.UpdateState
 
@@ -37,7 +39,9 @@ object AppDestinations {
     const val SCANNER = "scanner"
     const val SETTINGS = "settings"
     const val EXPIRING = "expiring"
-    const val DEEP_LINK_SCAN_URI = "mibotiquin://scan"
+    const val ARG_SECTION = "section"
+    const val SETTINGS_ROUTE = "$SETTINGS?$ARG_SECTION={$ARG_SECTION}"
+    fun settings(section: SettingsSection) = "$SETTINGS?$ARG_SECTION=${section.name}"
     const val KEY_SCANNED_CN = "scanned_cn"
     const val KEY_SCANNED_NAME = "scanned_name"
     const val KEY_SCANNED_EXPIRY = "scanned_expiry"
@@ -63,13 +67,18 @@ fun AppNavHost(viewModelFactory: ViewModelProvider.Factory) {
 
         composable(route = "setup") {
             SetupScreen(
-                onComplete = {
+                onComplete = { cabinetName ->
                     container.preferences.isFirstRun = false
+                    if (cabinetName != null) {
+                        // Oculta el diálogo obligatorio; si la creación falla, el VM lo vuelve a pedir
+                        homeViewModel.onShowCreateCabinet(false)
+                        homeViewModel.createCabinet(cabinetName)
+                    }
                     navController.navigate(AppDestinations.HOME) {
                         popUpTo("setup") { inclusive = true }
                     }
                 },
-                preferences = container.preferences
+                viewModel = homeViewModel
             )
         }
 
@@ -93,6 +102,9 @@ fun AppNavHost(viewModelFactory: ViewModelProvider.Factory) {
                 onOpenExpiring = {
                     navController.navigate(AppDestinations.EXPIRING) { launchSingleTop = true }
                 },
+                onManageCabinets = {
+                    navController.navigate(AppDestinations.settings(SettingsSection.CABINETS))
+                },
                 scannedCn = scannedCn,
                 scannedName = scannedName,
                 scannedExpiry = scannedExpiry,
@@ -107,13 +119,25 @@ fun AppNavHost(viewModelFactory: ViewModelProvider.Factory) {
             )
         }
 
-        composable(route = AppDestinations.SETTINGS) {
+        composable(
+            route = AppDestinations.SETTINGS_ROUTE,
+            arguments = listOf(
+                navArgument(AppDestinations.ARG_SECTION) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { entry ->
+            val initialSection = entry.arguments?.getString(AppDestinations.ARG_SECTION)
+                ?.let { name -> SettingsSection.entries.firstOrNull { it.name == name } }
             val transferViewModel: com.mibotiquin.presentation.ui.screen.settings.LocalTransferViewModel =
                 viewModel(factory = viewModelFactory)
             SettingsScreen(
                 onBack = { navController.popBackStack() },
                 viewModel = homeViewModel,
-                transferViewModel = transferViewModel
+                transferViewModel = transferViewModel,
+                initialSection = initialSection
             )
         }
 
@@ -124,10 +148,7 @@ fun AppNavHost(viewModelFactory: ViewModelProvider.Factory) {
             )
         }
 
-        composable(
-            route = AppDestinations.SCANNER,
-            deepLinks = listOf(navDeepLink { uriPattern = AppDestinations.DEEP_LINK_SCAN_URI })
-        ) {
+        composable(route = AppDestinations.SCANNER) {
             val scannerViewModel: ScannerViewModel = viewModel(factory = viewModelFactory)
             ScannerScreen(
                 onScanComplete = { cn, name, expiry, prospectoUrl ->
@@ -154,7 +175,9 @@ fun AppNavHost(viewModelFactory: ViewModelProvider.Factory) {
     // ---- Diálogos globales (visibles desde cualquier pantalla MENOS Setup) ----
 
     val currentDestination by navController.currentBackStackEntryAsState()
-    val inSetup = currentDestination?.destination?.route == "setup"
+    // En la primera composición aún no hay destino: manda si es la primera vez
+    val inSetup = currentDestination?.destination?.route?.let { it == "setup" }
+        ?: container.preferences.isFirstRun
 
     val showCreateCabinet by homeViewModel.showCreateCabinet.collectAsStateWithLifecycle()
     val cabinetToDelete by homeViewModel.cabinetToDelete.collectAsStateWithLifecycle()
@@ -179,9 +202,7 @@ fun AppNavHost(viewModelFactory: ViewModelProvider.Factory) {
 
     LaunchedEffect(transferEvent) {
         transferEvent?.let {
-            if (!inSetup) {
-                android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
-            }
+            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
             homeViewModel.onTransferEventShown()
         }
     }
@@ -197,13 +218,25 @@ fun AppNavHost(viewModelFactory: ViewModelProvider.Factory) {
         }
     }
 
+    // Acceso "Añadir producto" del icono → abrir el escáner
+    val openScanner by container.openScanner.collectAsStateWithLifecycle()
+    LaunchedEffect(openScanner) {
+        if (openScanner) {
+            if (!inSetup) {
+                // Desde Inicio, para que el resultado del escaneo vuelva a su formulario
+                navController.popBackStack(AppDestinations.HOME, inclusive = false)
+                homeViewModel.closeProductSheet()
+                navController.navigate(AppDestinations.SCANNER) { launchSingleTop = true }
+            }
+            container.openScanner.value = false
+        }
+    }
+
     // Toast del ViewModel (errores de crear botiquín, etc.) — global
     val viewModelToast by homeViewModel.toastMessage.collectAsStateWithLifecycle()
     LaunchedEffect(viewModelToast) {
         viewModelToast?.let {
-            if (!inSetup) {
-                android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
-            }
+            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
             homeViewModel.clearToast()
         }
     }
@@ -274,6 +307,12 @@ fun AppNavHost(viewModelFactory: ViewModelProvider.Factory) {
         is UpdateState.Error -> {
             UpdateErrorDialog(
                 message = state.message,
+                onChooseFolder = if (!state.needsFolder) null else {
+                    {
+                        homeViewModel.dismissUpdateError()
+                        navController.navigate(AppDestinations.settings(SettingsSection.BACKUP))
+                    }
+                },
                 onDismiss = homeViewModel::dismissUpdateError
             )
         }

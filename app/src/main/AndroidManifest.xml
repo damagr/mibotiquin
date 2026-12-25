@@ -41,7 +41,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="mibotiquin" android:host="scan" />
+                <data android:scheme="mibotiquin" />
+                <data android:host="scan" />
+                <data android:host="review" />
             </intent-filter>
             <!-- Abrir fichero .json recibido (Bluetooth, Quick Share, Drive, gestor de archivos) → import -->
             <intent-filter>
@@ -58,7 +60,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/json" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Botones "Eliminar" y "Silenciar aviso" de la notificación -->
+        <receiver
+            android:name=".notifications.ProductActionReceiver"
+            android:exported="false" />
 
         <!-- FileProvider para compartir APK descargado -->
         <provider

@@ -18,20 +18,20 @@ From a newer GitHub release to the system package installer, with a backup taken
 
 ## Input → Movement → Output
 
-Input is `BuildConfig.VERSION_NAME`, GitHub latest release, active cabinet, and backup folder URI. Movement is silent/manual version check → optional update dialog → backup active cabinet to SAF → download first APK asset to cache → installer intent. Output is the downloaded `update.apk` installed via system dialog, or a specific `UpdateState.Error`.
+Input is `BuildConfig.VERSION_NAME`, GitHub latest release and backup folder URI. Movement is silent/manual version check → optional update dialog → backup all cabinets to SAF → download first APK asset to cache → installer intent. Output is the downloaded `update.apk` installed via system dialog, or a specific `UpdateState.Error`.
 
 ## Why this shape
 
-Update requires a configured backup folder and active cabinet so data survives the install (`HomeViewModel.kt:599-618`). Missing assets are an explicit error ("build may still be running") instead of silent failure (`:599-606`). Download progress updates are guarded against cancellation (`:607-617`).
+Update requires a configured backup folder and active cabinet so data survives the install (`HomeViewModel.kt:621-639`). Missing assets are an explicit error ("build may still be running") instead of silent failure (`:599-606`). Download progress updates are guarded against cancellation (`:607-617`).
 
 ## Steps
 
-1. Check: `HomeViewModel.init` auto-checks silently; `checkForUpdate` compares GitHub latest tag to `VERSION_NAME` (`HomeViewModel.kt:113-114`, `:570-592`, `UpdateChecker.kt:27-37`).
-2. User accepts `UpdateAvailableDialog` → `startUpdate` (`AppNavHost.kt:234-241`, `HomeViewModel.kt:594-643`).
-3. Pre-backup active cabinet: `transferManager.exportCabinetToFolder(activeId, backupFolderUri, ...)` (`HomeViewModel.kt:604-618`).
+1. Check: `HomeViewModel.init` auto-checks silently; `checkForUpdate` compares GitHub latest tag to `VERSION_NAME` (`HomeViewModel.kt:130-131`, `:592-614`, `UpdateChecker.kt:27-37`).
+2. User accepts `UpdateAvailableDialog` → `startUpdate` (`AppNavHost.kt:267-274`, `HomeViewModel.kt:616-664`).
+3. Pre-backup of all cabinets: `transferManager.exportAllToFolder(backupFolderUri, ...)` (`HomeViewModel.kt:621-639`).
 4. Download first release asset to `cacheDir/update.apk` (`UpdateChecker.kt:39-69`).
-5. Ready → `UpdateReadyDialog`; if `canRequestPackageInstalls` is false, open "install unknown apps" settings and retry (`AppNavHost.kt:224-270`).
-6. `installApk` shares via FileProvider and launches `ACTION_VIEW` with APK mime (`HomeViewModel.kt:652-660`).
+5. Ready → `UpdateReadyDialog`; if `canRequestPackageInstalls` is false, open "install unknown apps" settings and retry (`AppNavHost.kt:257-303`).
+6. `installApk` shares via FileProvider and launches `ACTION_VIEW` with APK mime (`HomeViewModel.kt:673-681`).
 
 ## If you change this
 
@@ -50,5 +50,5 @@ Update requires a configured backup folder and active cabinet so data survives t
 ## See
 
 - Objects: [Auto-update](../objects/platform/auto-update.md)
-- Source: `app/src/main/java/com/mibotiquin/presentation/ui/screen/home/HomeViewModel.kt:570`
+- Source: `app/src/main/java/com/mibotiquin/presentation/ui/screen/home/HomeViewModel.kt:592`
 - Workflow: `.github/workflows/release.yml`

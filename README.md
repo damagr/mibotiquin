@@ -30,11 +30,11 @@ Toca el botón **Añadir**, abajo a la derecha.
 
 **Con la cámara** (lo normal):
 1. Apunta al código de barras de la caja → la app busca el nombre.
-2. Apunta al DataMatrix (el cuadradito de la caja) → la app lee la caducidad. Si no lo tiene, introduce la fecha a mano.
+2. Apunta al código cuadrado de la caja → la app lee la caducidad. Si no lo tiene, toca **Elegir el mes**.
 3. Revisa: nombre, familia, cantidad y caducidad → **Guardar**. ¿Tienes más cajas? → **Guardar y añadir otro**.
 
 **Sin cámara** (o a mano):
-1. Toca **Añadir** → elige **"Introducir CN"** (el código de 6 dígitos de la caja) o **"Introducir medicamento a mano"** (para artículos sin código, como vendas).
+1. Toca **Añadir** → elige **Escribir el código** (las 6 cifras del C.N. de la caja) o **Añadir sin código** (vendas, tiritas…).
 2. Rellena nombre, familia y caducidad (o marca "No caduca") → **Guardar**.
 
 > 💡 Dentro del formulario puedes crear una familia nueva al instante con **Nueva**.
@@ -49,12 +49,12 @@ Toca el botón **Añadir**, abajo a la derecha.
 
 El aviso de la parte superior de Inicio abre **Por revisar**, con todo lo que caduca o está caducado (de todos tus botiquines):
 - Marca con los **checks** los que quieras y usa **Silenciar aviso** o **Eliminar**.
-- También se abre tocando la notificación de la app.
+- También se abre tocando la notificación, o manteniendo pulsado el icono de la app → **Por revisar**. Ahí mismo tienes el acceso **Añadir producto**.
 
 ### Compartir
 
-- **Con otro móvil cercano**: Ajustes → **Compartir y transferir** → **Enviar a otro dispositivo** (elige si mandas un botiquín o el backup completo) y **Recibir de otro dispositivo** en el otro móvil. Ambos en la misma WiFi — si no la compartís, activa el punto de acceso en uno de los dos.
-- **Por app o fichero**: desde el mismo apartado puedes compartir por WhatsApp/Drive, o exportar un fichero e importarlo en el otro móvil.
+- **Con otro móvil cercano**: en el que recibe, Ajustes → **Compartir** → **Recibir de otro móvil**; en el otro, **Enviar a otro móvil** (este botiquín o todos). Ambos en la misma WiFi; si no hay, activa el punto de acceso en uno de los dos.
+- **Con alguien que está lejos**: desde el mismo apartado, compártelo por WhatsApp, correo o Drive, o guárdalo en un fichero. Quien lo recibe usa **Abrir un botiquín recibido**.
 - **Un solo producto**: abre su ficha y toca el icono de compartir.
 
 ### Los avisos
@@ -66,20 +66,19 @@ El aviso de la parte superior de Inicio abre **Por revisar**, con todo lo que ca
 
 ### Ajustes (⚙)
 
-El menú abre cada apartado:
-- **Botiquines**: lista de tus botiquines — toca uno para cambiar al activo; crea nuevos o elimina.
-- **Familias de medicamentos**: crea, renombra o elimina las tuyas.
-- **Compartir y transferir**: envío/recibo directo y ficheros del botiquín.
-- **Copias de seguridad**: exportar/restaurar el backup completo y elegir la carpeta.
-- **Avisos de caducidad**: elige el día del mes y la hora del aviso.
-- **Cámara**: activa o desactiva el escaneo.
-- **Acerca de**: versión, buscar actualizaciones y la ayuda **"¿Cómo funciona?"**.
+- **Botiquines**: elige cuál ves en Inicio, crea o elimina. También desde Inicio, tocando el nombre del botiquín.
+- **Familias**: crea, renombra o elimina las tuyas.
+- **Avisos de caducidad**: el día del mes y la hora.
+- **Escanear con la cámara**: activa o desactiva el escaneo.
+- **Compartir**: con otro móvil o con un fichero.
+- **Copias de seguridad**: elige la carpeta de las automáticas, guarda una a mano o restaura. En un móvil nuevo puedes restaurarla en la configuración inicial.
+- **Cómo funciona** y **Buscar actualizaciones**.
 
 ## 📲 Instalación
 
 1. Descarga el APK desde [GitHub Releases](https://github.com/damagr/mibotiquin/releases/latest).
 2. Ábrelo y acepta instalar desde "fuentes desconocidas" (Android te lo pedirá una vez).
-3. Listo — la app se actualiza sola a partir de ahí.
+3. Listo — la app avisa cuando hay versión nueva y la instala (necesita una carpeta de copias elegida).
 
 ## 📄 Licencia
 

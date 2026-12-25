@@ -25,11 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import com.mibotiquin.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,7 +62,7 @@ fun SearchBar(
             singleLine = true,
             placeholder = {
                 Text(
-                    text = stringResource(R.string.search_hint),
+                    text = "Buscar en este botiquín",
                     style = MaterialTheme.typography.bodyLarge
                 )
             },

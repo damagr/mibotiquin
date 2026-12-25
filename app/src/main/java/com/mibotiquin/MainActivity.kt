@@ -18,7 +18,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        handleIntent(intent)
+        // Al girar la pantalla la actividad se recrea con el mismo intent: no repetir la acción
+        if (savedInstanceState == null) handleIntent(intent)
         setContent {
             MiBotiquinTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -38,14 +39,25 @@ class MainActivity : ComponentActivity() {
      * Intents entrantes:
      * - Fichero para importar (Bluetooth, Quick Share, WhatsApp, Drive, gestor):
      *   ACTION_VIEW → intent.data · ACTION_SEND → EXTRA_STREAM
+     * - Accesos del icono: mibotiquin://scan y mibotiquin://review
      * - Notificación de caducidad (resumen) → abrir pantalla de productos por caducar
      */
     private fun handleIntent(intent: Intent?) {
+        // Reabierta desde Recientes: Android entrega el intent original, ya atendido
+        if (intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val container = MiBotiquinApplication.container(this)
 
         // Notificación → pantalla de gestión
         if (intent?.getBooleanExtra(ExpiryNotificationHelper.EXTRA_OPEN_EXPIRING, false) == true) {
             container.openExpiringScreen.value = true
+        }
+
+        if (intent?.data?.scheme == "mibotiquin") {
+            when (intent.data?.host) {
+                "scan" -> container.openScanner.value = true
+                "review" -> container.openExpiringScreen.value = true
+            }
+            return
         }
 
         // Fichero entrante → importar

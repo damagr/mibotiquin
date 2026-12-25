@@ -1,6 +1,9 @@
 package com.mibotiquin.presentation.ui.screen.scanner
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,38 +12,37 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.Pin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,21 +51,38 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mibotiquin.R
+import com.mibotiquin.presentation.ui.components.BodyText
+import com.mibotiquin.presentation.ui.components.Group
+import com.mibotiquin.presentation.ui.components.GroupRow
 import com.mibotiquin.presentation.ui.components.MonthYearPickerDialog
+import com.mibotiquin.presentation.ui.components.PrimaryButton
+import com.mibotiquin.presentation.ui.components.SecondaryButton
+import com.mibotiquin.presentation.ui.components.StepPage
 import java.util.concurrent.Executors
 
 @Composable
@@ -138,39 +157,34 @@ fun ScannerScreen(
                 onBarcode = viewModel::onBarcodeScanned,
                 onCameraReady = { camera = it }
             )
-            ScanOverlay(
-                label = if (step == ScanStep.ReadCn) {
-                    "Apunta al código de barras de la caja"
-                } else {
-                    "Apunta al DataMatrix del envase"
-                }
-            )
-            ScannerControls(
+            LightStatusBarIcons()
+            val readingCode = step == ScanStep.ReadCn
+            ScanFrame(square = !readingCode)
+            CameraTopBar(
                 isTorchOn = isTorchOn,
                 onTorchToggle = {
                     isTorchOn = !isTorchOn
                     camera?.cameraControl?.enableTorch(isTorchOn)
                 },
-                onBack = onBack,
-                bottomButtonText = if (step == ScanStep.ReadCn) {
-                    "Introducir CN a mano"
-                } else {
-                    "Introducir fecha a mano"
-                },
-                onBottomButton = {
-                    if (step == ScanStep.ReadCn) {
-                        viewModel.onManualCnRequested()
-                    } else {
-                        showManualExpiryPicker = true
-                    }
-                },
-                manualItemButtonText = if (step == ScanStep.ReadCn) {
-                    "Introducir medicamento a mano"
-                } else {
-                    null
-                },
-                onManualItem = { onScanComplete("", null, null, null) }
+                onBack = onBack
             )
+            if (readingCode) {
+                ScanPanel(
+                    title = "Escanea la caja",
+                    text = "Apunta al código de barras.",
+                    primaryLabel = "Escribir el código",
+                    onPrimary = viewModel::onManualCnRequested,
+                    secondaryLabel = "Añadir sin código",
+                    onSecondary = { onScanComplete("", null, null, null) }
+                )
+            } else {
+                ScanPanel(
+                    title = "Ahora, la caducidad",
+                    text = "Apunta al código cuadrado de la caja. Si no tiene, elige el mes.",
+                    primaryLabel = "Elegir el mes",
+                    onPrimary = { showManualExpiryPicker = true }
+                )
+            }
         }
 
         // Contenido por etapa (exclusivo: nunca se solapa con la cámara)
@@ -202,7 +216,7 @@ fun ScannerScreen(
             }
 
             ScanStep.ConsultingCima -> {
-                LoadingScreen()
+                LoadingScreen(onCancel = onBack)
             }
 
             ScanStep.CnResult -> {
@@ -218,6 +232,7 @@ fun ScannerScreen(
                         }
                         // cámara ON → el VM ya pasó a DataMatrix
                     },
+                    usesCamera = cameraReady,
                     onManualProduct = {
                         onScanComplete(cn ?: "", null, null, null)
                     },
@@ -242,19 +257,19 @@ fun ScannerScreen(
                 showPermissionDialog = false
                 viewModel.onManualCnRequested()
             },
-            title = { Text(stringResource(R.string.scanner_permission_title)) },
-            text = { Text(stringResource(R.string.scanner_permission_message)) },
+            title = { Text("Falta el permiso de cámara") },
+            text = { Text("Sin él no se puede escanear, pero puedes escribir el código de la caja.") },
             confirmButton = {
                 Button(onClick = {
                     showPermissionDialog = false
                     permissionLauncher.launch(Manifest.permission.CAMERA)
-                }) { Text("Conceder permiso") }
+                }) { Text("Dar permiso") }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showPermissionDialog = false
                     viewModel.onManualCnRequested()
-                }) { Text("Introducir CN a mano") }
+                }) { Text("Escribir el código") }
             }
         )
     }
@@ -313,121 +328,106 @@ private fun CameraPreviewLayer(
     )
 }
 
+/** Hora y batería en blanco mientras se ve la cámara; al salir, como estuvieran */
 @Composable
-private fun ScanOverlay(label: String?) {
-    val infiniteTransition = rememberInfiniteTransition(label = "scan_pulse")
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_scale"
-    )
+private fun LightStatusBarIcons() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val controller = view.context.findActivity()?.window
+            ?.let { WindowCompat.getInsetsController(it, view) }
+        val previous = controller?.isAppearanceLightStatusBars
+        controller?.isAppearanceLightStatusBars = false
+        onDispose { if (previous != null) controller.isAppearanceLightStatusBars = previous }
+    }
+}
 
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** Marco de lectura con el resto de la imagen oscurecido: apaisado para barras, cuadrado para DataMatrix */
+@Composable
+private fun ScanFrame(square: Boolean) {
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size((260 * pulse).dp, (140 * pulse).dp)
-                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
-            )
-            label?.let {
-                Text(
-                    text = it,
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 16.dp)
-                )
-            }
-        }
+        val frame = if (square) Size(200.dp.toPx(), 200.dp.toPx()) else Size(300.dp.toPx(), 170.dp.toPx())
+        // Algo por encima del centro: abajo está el panel
+        val origin = Offset((size.width - frame.width) / 2, size.height * 0.38f - frame.height / 2)
+        val radius = CornerRadius(24.dp.toPx())
+        drawRect(Color.Black.copy(alpha = 0.5f))
+        drawRoundRect(Color.Transparent, origin, frame, radius, blendMode = BlendMode.Clear)
+        drawRoundRect(Color.White, origin, frame, radius, style = Stroke(3.dp.toPx()))
     }
 }
 
 @Composable
-private fun ScannerControls(
-    isTorchOn: Boolean,
-    onTorchToggle: () -> Unit,
-    onBack: () -> Unit,
-    bottomButtonText: String,
-    onBottomButton: () -> Unit,
-    manualItemButtonText: String? = null,  // solo en ReadCn: artículo sin código
-    onManualItem: () -> Unit = {}
-) {
-    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Box(modifier = Modifier.fillMaxSize()) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = statusBarPadding + 8.dp, start = 20.dp)
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Volver",
-                tint = Color.White
-            )
+private fun CameraTopBar(isTorchOn: Boolean, onTorchToggle: () -> Unit, onBack: () -> Unit) {
+    // Fondo oscuro propio: sobre la imagen de la cámara el icono solo no siempre se ve
+    val colors = IconButtonDefaults.iconButtonColors(
+        containerColor = Color.Black.copy(alpha = 0.45f),
+        contentColor = Color.White
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        IconButton(onClick = onBack, colors = colors) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
         }
-        IconButton(
-            onClick = onTorchToggle,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = statusBarPadding + 8.dp, end = 20.dp)
-        ) {
+        IconButton(onClick = onTorchToggle, colors = colors) {
             Icon(
                 imageVector = if (isTorchOn) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                contentDescription = if (isTorchOn) {
-                    stringResource(R.string.scanner_torch_off)
-                } else {
-                    stringResource(R.string.scanner_torch_on)
-                },
-                tint = Color.White
+                contentDescription = if (isTorchOn) "Apagar linterna" else "Encender linterna"
             )
         }
+    }
+}
+
+/** Panel inferior del escáner: qué hay que hacer y la salida si no se puede escanear */
+@Composable
+private fun BoxScope.ScanPanel(
+    title: String,
+    text: String,
+    primaryLabel: String,
+    onPrimary: () -> Unit,
+    secondaryLabel: String? = null,
+    onSecondary: () -> Unit = {}
+) {
+    Surface(
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+    ) {
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(24.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (manualItemButtonText != null) {
-                Button(
-                    onClick = onManualItem,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(manualItemButtonText)
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            BodyText(text, modifier = Modifier.padding(bottom = 8.dp))
+            SecondaryButton(primaryLabel, onClick = onPrimary)
+            if (secondaryLabel != null) {
+                TextButton(onClick = onSecondary, modifier = Modifier.fillMaxWidth()) {
+                    Text(secondaryLabel)
                 }
-            }
-            Button(
-                onClick = onBottomButton,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(bottomButtonText)
             }
         }
     }
 }
 
 @Composable
-private fun LoadingScreen() {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        CircularProgressIndicator()
-        Text(
-            text = "Consultando CIMA…",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 16.dp)
-        )
+private fun LoadingScreen(onCancel: () -> Unit) {
+    StepPage(title = "Buscando el nombre…", onBack = onCancel, actions = {}) {
+        BodyText("Consultando CIMA, la base de datos oficial de medicamentos.")
+        CircularProgressIndicator(modifier = Modifier.padding(top = 16.dp))
     }
 }
 
@@ -437,51 +437,21 @@ private fun ChooseInputScreen(
     onManualItem: () -> Unit,
     onCancel: () -> Unit
 ) {
-    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = statusBarPadding + 8.dp, start = 24.dp, end = 24.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        IconButton(onClick = onCancel, modifier = Modifier.align(Alignment.Start)) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Volver",
-                tint = MaterialTheme.colorScheme.primary
+    StepPage(title = "Añadir producto", onBack = onCancel, actions = {}) {
+        Group {
+            GroupRow(
+                title = "Escribir el código",
+                subtitle = "Medicamentos: buscamos el nombre por ti",
+                icon = Icons.Filled.Pin,
+                onClick = onEnterCn
+            )
+            GroupRow(
+                title = "Añadir sin código",
+                subtitle = "Vendas, tiritas, termómetro…",
+                icon = Icons.Filled.Edit,
+                onClick = onManualItem
             )
         }
-        Text(
-            text = "Añadir producto",
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Text(
-            text = "¿Cómo quieres introducirlo?",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 16.dp)
-        )
-        Button(
-            onClick = onEnterCn,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-        ) { Text("Introducir CN") }
-        Button(
-            onClick = onManualItem,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-        ) { Text("Introducir medicamento a mano") }
-        Text(
-            text = "\"Medicamento a mano\": para artículos sin código de barras ni CN (vendas, cinta, etc.)",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp)
-        )
     }
 }
 
@@ -490,51 +460,41 @@ private fun ManualCnScreen(
     onConfirm: (String) -> Unit,
     onCancel: () -> Unit
 ) {
-    var input by remember { mutableStateOf("") }
-    val valid = input.length == 6 && input.all { it.isDigit() }
+    var input by rememberSaveable { mutableStateOf("") }
+    val valid = input.length == 6
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    StepPage(
+        title = "Escribe el código",
+        onBack = onCancel,
+        actions = {
+            PrimaryButton(
+                text = when (val missing = 6 - input.length) {
+                    0 -> "Buscar"
+                    6 -> "Escribe las 6 cifras"
+                    1 -> "Falta 1 cifra"
+                    else -> "Faltan $missing cifras"
+                },
+                onClick = { onConfirm(input) },
+                enabled = valid
+            )
+        }
     ) {
-        Text(
-            text = "Introduce el CN",
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Text(
-            text = "Código Nacional de la esquina de la caja (6 dígitos)",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 16.dp)
-        )
+        BodyText("Es el Código Nacional: las 6 cifras que siguen a «C.N.» en la caja.")
         OutlinedTextField(
             value = input,
-            onValueChange = { if (it.length <= 6 && it.all { ch -> ch.isDigit() }) input = it },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            onValueChange = { text -> if (text.length <= 6 && text.all { it in '0'..'9' }) input = text },
+            label = { Text("Código Nacional") },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Search
+            ),
+            keyboardActions = KeyboardActions(onSearch = { if (valid) onConfirm(input) }),
             singleLine = true,
-            textStyle = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp)
+            textStyle = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 4.sp),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus)
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedButton(
-                onClick = onCancel,
-                modifier = Modifier.weight(1f)
-            ) { Text("Cancelar") }
-            Button(
-                onClick = { onConfirm(input) },
-                enabled = valid,
-                modifier = Modifier.weight(1f)
-            ) { Text("Consultar CIMA") }
-        }
     }
 }
 
@@ -544,105 +504,46 @@ private fun CnResultScreen(
     cimaName: String?,
     cimaFound: Boolean,
     cimaError: Boolean,
+    usesCamera: Boolean,
     onContinue: () -> Unit,
     onManualProduct: () -> Unit,
     onRetry: () -> Unit,
     onRescan: () -> Unit,
     onCancel: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    val otherCode = if (usesCamera) "Escanear otra vez" else "Escribir otro código"
+    StepPage(
+        title = when {
+            cimaFound -> "¿Es este?"
+            cimaError -> "Sin conexión con CIMA"
+            else -> "No lo encontramos"
+        },
+        onBack = onCancel,
+        actions = {
+            when {
+                cimaFound -> PrimaryButton("Sí, continuar", onClick = onContinue)
+                cimaError -> {
+                    PrimaryButton("Reintentar", onClick = onRetry)
+                    SecondaryButton("Escribir el nombre a mano", onClick = onManualProduct)
+                }
+                else -> PrimaryButton("Escribir el nombre a mano", onClick = onManualProduct)
+            }
+            TextButton(onClick = onRescan, modifier = Modifier.fillMaxWidth()) { Text(otherCode) }
+        }
     ) {
         if (cimaFound) {
-            Text(
-                text = "Medicamento encontrado",
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = cimaName ?: "",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-            Text(
-                text = "CN: ${cn ?: ""}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else if (cimaError) {
-            Text(
-                text = "No se pudo consultar CIMA",
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "Comprueba la conexión y reinténtalo, o introduce el producto a mano (CN ${cn ?: ""}).",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-        } else {
-            Text(
-                text = "CN ${cn ?: ""} no encontrado",
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "No está en la base de datos CIMA. Puedes introducirlo a mano.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp)
-        ) {
-            if (cimaFound) {
-                Button(
-                    onClick = onContinue,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                ) { Text("Continuar") }
-            } else {
-                if (cimaError) {
-                    Button(
-                        onClick = onRetry,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                    ) { Text("Reintentar") }
-                }
-                Button(
-                    onClick = onManualProduct,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                ) { Text("Introducir producto a mano") }
+            Group {
+                GroupRow(
+                    title = cimaName.orEmpty(),
+                    subtitle = "Código ${cn.orEmpty()}",
+                    icon = Icons.Filled.Medication
+                )
             }
-            OutlinedButton(
-                onClick = onRescan,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-            ) { Text("Volver a escanear") }
-            TextButton(
-                onClick = onCancel,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-            ) { Text("Cancelar") }
+        } else {
+            BodyText(
+                if (cimaError) "Comprueba la conexión y reinténtalo. También puedes seguir y escribir el nombre: el código ${cn.orEmpty()} se guarda igual."
+                else "El código ${cn.orEmpty()} no está en CIMA, la base de datos oficial de medicamentos. Puedes escribir el nombre tú."
+            )
         }
     }
 }

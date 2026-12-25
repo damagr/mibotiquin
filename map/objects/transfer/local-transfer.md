@@ -10,7 +10,7 @@ entity: app/src/main/java/com/mibotiquin/data/transfer/LocalTransfer.kt
 
 # LocalTransfer
 
-Direct device-to-device transfer on the same WiFi: NSD advertises `_mibotiquin._tcp.`, receiver opens an ephemeral `ServerSocket`, sender writes the JSON and closes output, receiver replies one ACK line (`OK` or `ERR:...`) (`LocalTransfer.kt:20-28`, `:208-225`).
+Direct device-to-device transfer on the same WiFi: NSD advertises `_mibotiquin._tcp.`, receiver opens an ephemeral `ServerSocket`, sender writes the JSON and closes output, receiver replies one ACK line (`OK` or `ERR:...`) (`LocalTransfer.kt:20-28`, `:210-227`).
 
 ## Why this shape
 
@@ -23,7 +23,7 @@ No files and no cloud: the receiver imports the same JSON through `transferManag
 - Receiver: `startReceiving` / `stopReceiving`; sender: `startDiscovery` / `stopDiscovery` / `sendTo`; `stopAll` (`:60`, `:129`, `:172`, `:200`, `:208`, `:250`).
 - Sender side in `LocalTransferViewModel.sendTo` exports active cabinet or full backup first (`LocalTransferViewModel.kt:88-103`).
 
-Citations: `app/src/main/java/com/mibotiquin/data/transfer/LocalTransfer.kt:29`, `:60`, `:208`
+Citations: `app/src/main/java/com/mibotiquin/data/transfer/LocalTransfer.kt:29`, `:60`, `:210`
 
 ## Connected to
 

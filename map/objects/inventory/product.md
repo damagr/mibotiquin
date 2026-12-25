@@ -26,7 +26,7 @@ Citations: `app/src/main/java/com/mibotiquin/domain/model/Product.kt:7`, `app/sr
 
 ## Connected to
 
-- **owns:** quantity/expiry fields edited via `HomeViewModel` (`presentation/ui/screen/home/HomeViewModel.kt:231-291`).
+- **owns:** quantity/expiry fields edited via `HomeViewModel` (`presentation/ui/screen/home/HomeViewModel.kt:248-308`).
 - **owned-by:** [Cabinet](cabinet.md) via `cabinetId`; [Category](category.md) via display name string.
 - **joins:** `ProductEntity`/`ProductMapper` in [Room database](room-database.md); `TransferProduct`/`ProductPayload` in [backup format](../transfer/backup-format.md).
 - **looks-like-but-is-not:** `ProductPayload` (wire format for one shared product) is a separate type with no id/cabinet/timestamps.

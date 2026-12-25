@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accesos al mantener pulsado el icono; los atiende MainActivity.handleIntent -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="scan"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/shortcut_add">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="mibotiquin://scan"
+            android:targetClass="com.mibotiquin.MainActivity"
+            android:targetPackage="com.mibotiquin" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="review"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_review"
+        android:shortcutShortLabel="@string/shortcut_review">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="mibotiquin://review"
+            android:targetClass="com.mibotiquin.MainActivity"
+            android:targetPackage="com.mibotiquin" />
+    </shortcut>
+</shortcuts>

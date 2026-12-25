@@ -14,22 +14,22 @@ entity: app/src/main/java/com/mibotiquin/data/update/UpdateChecker.kt
 
 ## Why this shape
 
-The app is distributed as a GitHub Release APK, so self-update reads `GitHubApi.getLatestRelease()` (`GitHubApi.kt:7-21`) and parses dotted versions (`UpdateChecker.kt:71-83`). Download requires a configured SAF backup folder and active cabinet; active cabinet is backed up with `exportCabinetToFolder` before download (`HomeViewModel.kt:594-642`). Installation goes through FileProvider + `ACTION_VIEW` and may require "install unknown apps" permission opened from the update dialog (`HomeViewModel.kt:652-660`, `AppNavHost.kt:224-270`).
+The app is distributed as a GitHub Release APK, so self-update reads `GitHubApi.getLatestRelease()` (`GitHubApi.kt:7-21`) and parses dotted versions (`UpdateChecker.kt:71-83`). Download requires a configured SAF backup folder; all cabinets are backed up with `exportAllToFolder` before download (`HomeViewModel.kt:616-663`). Installation goes through FileProvider + `ACTION_VIEW` and may require "install unknown apps" permission opened from the update dialog (`HomeViewModel.kt:673-681`, `AppNavHost.kt:257-303`).
 
 ## Shape
 
 - `UpdateState`: Checking, UpToDate, Available, Preparing, Downloading(progress), ReadyToInstall(file), Error (`ui/UpdateState.kt:6-14`).
-- Auto-check runs silently on `HomeViewModel.init`; manual check from Settings (`HomeViewModel.kt:113-114`, `:570-592`).
-- `StartUpdate` errors: no active cabinet, no backup folder, backup failed, no APK asset (`HomeViewModel.kt:599-627`).
-- `UpdateDialogs.kt` renders Available/Preparing/Downloading/Ready/Error; install-permission launcher lives in `AppNavHost.kt:225-232`.
+- Auto-check runs silently on `HomeViewModel.init`; manual check from Settings (`HomeViewModel.kt:130-131`, `:592-614`).
+- `StartUpdate` errors: no active cabinet, no backup folder, backup failed, no APK asset (`HomeViewModel.kt:621-648`).
+- `UpdateDialogs.kt` renders Available/Preparing/Downloading/Ready/Error; install-permission launcher lives in `AppNavHost.kt:258-265`.
 - Release side: `app/build.gradle.kts` `versionName` bump → `.github/workflows/release.yml` creates tag + release with APK asset.
 
-Citations: `app/src/main/java/com/mibotiquin/data/update/UpdateChecker.kt:13`, `app/src/main/java/com/mibotiquin/presentation/ui/screen/home/HomeViewModel.kt:570`, `app/build.gradle.kts:31`
+Citations: `app/src/main/java/com/mibotiquin/data/update/UpdateChecker.kt:13`, `app/src/main/java/com/mibotiquin/presentation/ui/screen/home/HomeViewModel.kt:592`, `app/build.gradle.kts:31`
 
 ## Connected to
 
 - **owns:** remote version check and APK file lifecycle.
-- **owned-by:** `DiContainer.updateChecker` (`MiBotiquinApplication.kt:104-116`).
+- **owned-by:** `DiContainer.updateChecker` (`MiBotiquinApplication.kt:107-119`).
 - **joins:** [device preferences](../notifications/device-preferences.md) backup folder; [Backup format](../transfer/backup-format.md) pre-update export; [release](../../processes/release.md).
 - **looks-like-but-is-not:** `AutoBackupWorker` (weekly full backup) and `ExpiryCheckWorker` are independent workers.
 

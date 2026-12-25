@@ -23,11 +23,11 @@ Input is all products (all cabinets), current status, and preferences (`notifDay
 
 ## Why this shape
 
-Status changes always notify and reset silence, while unchanged products wait for the monthly anchor; "Silenciar aviso" silences until next worsening (`ExpiryCheckWorker.kt:63-100`). The work is also triggered immediately after imports (`HomeViewModel.kt:420-430`, `LocalTransfer.kt:80-85`).
+Status changes always notify and reset silence, while unchanged products wait for the monthly anchor; "Silenciar aviso" silences until next worsening (`ExpiryCheckWorker.kt:63-100`). The work is also triggered immediately after imports (`HomeViewModel.kt:447-457`, `LocalTransfer.kt:80-85`).
 
 ## Steps
 
-1. Scheduling: `Application.onCreate` enqueues daily `ExpiryCheckWorker` with initial delay to next `notifHour:00` (`MiBotiquinApplication.kt:31-74`); changing the hour replaces it (`HomeViewModel.kt:516-521`).
+1. Scheduling: `Application.onCreate` enqueues daily `ExpiryCheckWorker` with initial delay to next `notifHour:00` (`MiBotiquinApplication.kt:31-74`); changing the hour replaces it (`HomeViewModel.kt:542-547`).
 2. Worker loads all products (`getAllProducts().first()`), filters SOON/CRITICAL/EXPIRED, loads cabinet names (`ExpiryCheckWorker.kt:42-57`).
 3. Per product, compare stored `NotifState` status/timestamp/silenced against rules (`ExpiryCheckWorker.kt:58-78`).
 4. One product → individual notification with Eliminar/Silenciar aviso actions; multiple → summary inbox style (`ExpiryCheckWorker.kt:80-88`, `ExpiryNotificationHelper.kt:38-151`).
@@ -49,7 +49,7 @@ Status changes always notify and reset silence, while unchanged products wait fo
 
 ## Discrepancy to verify
 
-`ProductActionReceiver` is not declared in `app/src/main/AndroidManifest.xml` (checked: no `<receiver>` entry). Verify whether notification actions actually deliver on device.
+`ProductActionReceiver` is declared in `app/src/main/AndroidManifest.xml` (`exported=false`): without that entry the explicit broadcasts are silently dropped.
 
 ## See
 

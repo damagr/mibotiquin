@@ -10,5 +10,5 @@ sealed class UpdateState {
     object Preparing : UpdateState()   // creando backup antes de descargar
     data class Downloading(val progress: Int) : UpdateState()
     data class ReadyToInstall(val file: File) : UpdateState()
-    data class Error(val message: String) : UpdateState()
+    data class Error(val message: String, val needsFolder: Boolean = false) : UpdateState()
 }

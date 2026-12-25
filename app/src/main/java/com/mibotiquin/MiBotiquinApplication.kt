@@ -101,6 +101,9 @@ class DiContainer(context: Context) {
     /** Abrir la pantalla de productos por caducar (desde la notificación resumen) */
     val openExpiringScreen = kotlinx.coroutines.flow.MutableStateFlow(false)
 
+    /** Acceso "Añadir producto" del icono → abrir el escáner */
+    val openScanner = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     // GitHub API + UpdateChecker
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(okhttp3.logging.HttpLoggingInterceptor().apply { level = okhttp3.logging.HttpLoggingInterceptor.Level.BASIC })

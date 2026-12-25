@@ -20,20 +20,20 @@ Cabinet name is the merge key for imports and the label users pick, so names mus
 
 - `docs/cabinet` fields: `id` (UUID), `name`, `createdAt`, `updatedAt` (`CabinetEntity.kt:7-13`).
 - `LEGACY_CABINET_ID = "legacy"`, name "Mi botiquín" is created by migration 1→2 (`AppDatabase.kt:33-34`).
-- Active cabinet id lives in `PreferencesManager.activeCabinetId` (`di/PreferencesManager.kt:12-16`), restored in `HomeViewModel.init` (`HomeViewModel.kt:100-115`).
+- Active cabinet id lives in `PreferencesManager.activeCabinetId` (`di/PreferencesManager.kt:18-22`), restored in `HomeViewModel.init` (`HomeViewModel.kt:112-132`).
 
-Citations: `app/src/main/java/com/mibotiquin/domain/model/Cabinet.kt:3`, `app/src/main/java/com/mibotiquin/data/repository/ProductRepositoryImpl.kt:52`, `app/src/main/java/com/mibotiquin/data/transfer/CabinetTransferManager.kt:367`
+Citations: `app/src/main/java/com/mibotiquin/domain/model/Cabinet.kt:3`, `app/src/main/java/com/mibotiquin/data/repository/ProductRepositoryImpl.kt:52`, `app/src/main/java/com/mibotiquin/data/transfer/CabinetTransferManager.kt:351`
 
 ## Connected to
 
 - **owns:** [Product](product.md) rows via `cabinetId`.
 - **owned-by:** [Room database](room-database.md) table `cabinets`.
-- **joins:** active id in [device preferences](../notifications/device-preferences.md); import merge by name in `CabinetTransferManager.applyPayload` (`CabinetTransferManager.kt:367-395`).
+- **joins:** active id in [device preferences](../notifications/device-preferences.md); import merge by name in `CabinetTransferManager.applyPayload` (`CabinetTransferManager.kt:351-379`).
 - **looks-like-but-is-not:** `TransferPayload.cabinetId` is not trusted as PK on import when a different cabinet owns that id.
 
 ## If you change this
 
-- **Hits:** export/import merge in [backup format](../transfer/backup-format.md) and `TransferMergeLogicTest`; `HomeViewModel` cabinet CRUD (`HomeViewModel.kt:303-346`); `CabinetDialogs`.
+- **Hits:** export/import merge in [backup format](../transfer/backup-format.md) and `TransferMergeLogicTest`; `HomeViewModel` cabinet CRUD (`HomeViewModel.kt:320-373`); `CabinetDialogs`.
 - **Does not hit:** [Category](category.md) rename logic; expiry computation.
 
 ## Surfaces

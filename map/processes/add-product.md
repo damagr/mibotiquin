@@ -28,11 +28,11 @@ The same physical box is identified by barcode (or name when blank) + cabinet + 
 ## Steps
 
 1. Scanner reads EAN/GTIN/DataMatrix or manual CN; parses GS1 and CN (`ScannerViewModel.kt:77-143`, `Gs1Parser.kt:23-110`).
-2. Scanner returns CN/name/expiry/prospecto to Home via previous back stack `savedStateHandle` (`AppNavHost.kt:133-146`).
-3. User confirms in `AddProductSheet`; `HomeViewModel.addProduct` builds `Product` with the active cabinet id (`HomeViewModel.kt:262-291`).
+2. Scanner returns CN/name/expiry/prospecto to Home via previous back stack `savedStateHandle` (`AppNavHost.kt:154-167`).
+3. User confirms in `AddProductSheet`; `HomeViewModel.addProduct` builds `Product` with the active cabinet id (`HomeViewModel.kt:279-308`).
 4. Repository looks up same entry by barcode or name; if found and new, adds quantity; if editing into another row, merges and deletes the edited row (`ProductRepositoryImpl.kt:152-194`).
 5. "Guardar y añadir otro" keeps the sheet open but clears barcode, prospecto and scanned expiry, so the next product cannot merge into the previous one (`currentBarcode` in `AddProductSheet.kt`).
-6. On merge, Home shows `Ya tenías este producto...` toast (`HomeViewModel.kt:282-285`).
+6. On merge, Home shows `Ya tenías este producto...` toast (`HomeViewModel.kt:299-302`).
 
 ## If you change this
 

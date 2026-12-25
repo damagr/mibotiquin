@@ -22,16 +22,16 @@ Spanish packages encode CN deterministically: EAN-13 prefix `847000` → chars 6
 - `BarcodeAnalyzer` detects EAN-13/8, UPC-A/E, DataMatrix, Code-128 via ML Kit (`BarcodeAnalyzer.kt:22-33`); "accept/reject" is decided by the ViewModel stage (`BarcodeAnalyzer.kt:12-17`, `ScannerViewModel.kt:77-97`).
 - Without camera permission `ScannerScreen` skips the camera stages: manual CN, then straight to the form (`cameraReady` in `ScannerScreen.kt`).
 - Scanner hands `cn`, `name`, `expiry` (`yyyy-MM`), `prospectoUrl` back to Home via savedStateHandle; Home pre-fills `AddProductSheet`.
-- `HomeViewModel.openEditProduct` calls `GetProspectoUrlUseCase` with the stored barcode (assumes barcode is the CN) (`HomeViewModel.kt:151-160`).
+- `HomeViewModel.openEditProduct` calls `GetProspectoUrlUseCase` with the stored barcode (assumes barcode is the CN) (`HomeViewModel.kt:168-177`).
 
 Citations: `app/src/main/java/com/mibotiquin/data/scan/Gs1Parser.kt:13`, `app/src/main/java/com/mibotiquin/presentation/ui/screen/scanner/ScannerViewModel.kt:26`, `app/src/main/java/com/mibotiquin/data/api/CimaApi.kt:11`
 
 ## Connected to
 
 - **owns:** scan parsing and online medicine metadata.
-- **owned-by:** `DiContainer.cimaApi` / `viewModelFactory` (`MiBotiquinApplication.kt:118-149`).
+- **owned-by:** `DiContainer.cimaApi` / `viewModelFactory` (`MiBotiquinApplication.kt:121-152`).
 - **joins:** [screens](../ui/screens.md) Scanner/Home; `ScanParsingTest`.
-- **looks-like-but-is-not:** `HomeViewModel.lookupBarcode` (`HomeViewModel.kt:295-299`) only opens the product sheet, it does not query CIMA.
+- **looks-like-but-is-not:** `HomeViewModel.lookupBarcode` (`HomeViewModel.kt:312-316`) only opens the product sheet, it does not query CIMA.
 
 ## If you change this
 

@@ -106,7 +106,7 @@ class LocalTransfer(
             is CabinetTransferManager.ImportResult.Success ->
                 TransferResult.Received("Botiquín '${r.name}'", r.productCount)
             is CabinetTransferManager.ImportResult.MultiSuccess ->
-                TransferResult.Received("Backup (${r.cabinetCount} botiquines)", r.productCount)
+                TransferResult.Received("Copia de ${r.cabinetCount} botiquines", r.productCount)
             is CabinetTransferManager.ImportResult.RejectedOlderLocal ->
                 TransferResult.RejectedOlderLocal
             is CabinetTransferManager.ImportResult.SameData ->
@@ -202,6 +202,8 @@ class LocalTransfer(
             runCatching { nsdManager()?.stopServiceDiscovery(listener) }
         }
         discoveryListener = null
+        // Si no, en la siguiente búsqueda los ya vistos no se volverían a anunciar
+        _discovered.clear()
     }
 
     /** Envía el botiquín (JSON) a un dispositivo y espera el ACK */

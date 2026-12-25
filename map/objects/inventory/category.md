@@ -29,12 +29,12 @@ Citations: `app/src/main/java/com/mibotiquin/domain/model/Category.kt:3`, `app/s
 
 - **owns:** family ordering and membership by name on [Product](product.md) rows.
 - **owned-by:** [Room database](room-database.md) table `custom_categories` and `CategoryDao` in `data/local/dao/CustomCategoryDao.kt`.
-- **joins:** [backup format](../transfer/backup-format.md) carries category display names and recreates missing families on import (`CabinetTransferManager.kt:184-190`, `:397-400`).
+- **joins:** [backup format](../transfer/backup-format.md) carries category display names and recreates missing families on import (`CabinetTransferManager.kt:184-190`, `:381-384`).
 - **looks-like-but-is-not:** `GetProspectoUrlUseCase` takes a CN, not a category.
 
 ## If you change this
 
-- **Hits:** product rename/delete merge path, backup import/export category resolution, `AddProductSheet` family chips, `HomeViewModel` category wrappers (`HomeViewModel.kt:464-499`).
+- **Hits:** product rename/delete merge path, backup import/export category resolution, `AddProductSheet` family chips, `HomeViewModel` category wrappers (`HomeViewModel.kt:493-525`).
 - **Does not hit:** cabinet CRUD; expiry rules.
 
 ## Surfaces

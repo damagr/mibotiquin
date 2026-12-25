@@ -26,47 +26,14 @@ fun CreateCabinetDialog(
     onCreate: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = { if (!isMandatory) onDismiss() },
-        title = {
-            Text(
-                text = if (isMandatory) "Dale nombre a tu botiquín" else "Nuevo botiquín",
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isMandatory) {
-                    Text(
-                        text = "Crea tu primer botiquín para empezar a guardar productos.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nombre (ej. Casa, Trabajo)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onCreate(name) },
-                enabled = name.isNotBlank()
-            ) {
-                Text("Crear")
-            }
-        },
-        dismissButton = {
-            if (!isMandatory) {
-                TextButton(onClick = onDismiss) { Text("Cancelar") }
-            }
-        }
+    NameDialog(
+        title = if (isMandatory) "Dale nombre a tu botiquín" else "Nuevo botiquín",
+        text = if (isMandatory) "Necesitas al menos uno para guardar productos." else null,
+        label = "Nombre (Casa, Coche…)",
+        confirmLabel = "Crear",
+        dismissible = !isMandatory,
+        onConfirm = onCreate,
+        onDismiss = onDismiss
     )
 }
 
@@ -83,26 +50,22 @@ fun DeleteCabinetDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = "Eliminar \"${cabinet.name}\"",
-                style = MaterialTheme.typography.headlineSmall
-            )
+            Text("Eliminar «${cabinet.name}»")
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Esta acción no se puede deshacer. Se eliminarán todos los productos de este botiquín.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
+                    text = "Se borrarán también todos sus productos. No se puede deshacer.",
+                    style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = "Escribe el nombre para confirmar:",
-                    style = MaterialTheme.typography.bodyMedium
+                    text = "Escribe «${cabinet.name}» para confirmar.",
+                    style = MaterialTheme.typography.bodyLarge
                 )
                 OutlinedTextField(
                     value = typedName,
                     onValueChange = { typedName = it },
-                    label = { Text(cabinet.name) },
+                    label = { Text("Nombre del botiquín") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -113,10 +76,11 @@ fun DeleteCabinetDialog(
                 onClick = onConfirm,
                 enabled = matches,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
                 )
             ) {
-                Text("Eliminar botiquín")
+                Text("Eliminar")
             }
         },
         dismissButton = {

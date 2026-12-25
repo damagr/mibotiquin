@@ -20,16 +20,16 @@ Two triggers (`ExpiryCheckWorker.kt:13-20`): any worsening of status always noti
 
 - Single affected product → `ExpiryNotificationHelper.notifyExpiry`; ≥2 → `notifySummary` with names + cabinet (`ExpiryCheckWorker.kt:80-88`, `ExpiryNotificationHelper.kt:38-151`).
 - Actions on individual notification: "Eliminar" deletes the product and clears its state; "Silenciar aviso" silences it (`ExpiryNotificationHelper.kt:69-103`, `ProductActionReceiver.kt:14-42`).
-- Tapping notification opens `MainActivity` with `EXTRA_OPEN_EXPIRING` → `AppNavHost` navigates to `expiring` (`MainActivity.kt:46-49`, `AppNavHost.kt:189-198`).
+- Tapping notification opens `MainActivity` with `EXTRA_OPEN_EXPIRING` → `AppNavHost` navigates to `expiring` (`MainActivity.kt:50-61`, `AppNavHost.kt:210-219`).
 - Channel `expiry_alerts` created in `Application.onCreate` (`MiBotiquinApplication.kt:31-34`, `ExpiryNotificationHelper.kt:26-35`).
-- Also run immediately after import or local receive (`HomeViewModel.kt:423-429`, `LocalTransfer.kt:81-85`).
+- Also run immediately after import or local receive (`HomeViewModel.kt:450-456`, `LocalTransfer.kt:81-85`).
 
 Citations: `app/src/main/java/com/mibotiquin/notifications/ExpiryCheckWorker.kt:42`, `app/src/main/java/com/mibotiquin/notifications/ExpiryNotificationHelper.kt:38`, `app/src/main/java/com/mibotiquin/notifications/ProductActionReceiver.kt:12`
 
 ## Connected to
 
 - **owns:** notification channel, PendingIntents, per-product `notifState`.
-- **owned-by:** scheduled from [app wiring](../platform/app-wiring.md); user-triggered silence/delete in `HomeViewModel.silenceProducts` / `deleteProducts` (`HomeViewModel.kt:544-566`).
+- **owned-by:** scheduled from [app wiring](../platform/app-wiring.md); user-triggered silence/delete in `HomeViewModel.silenceProducts` / `deleteProducts` (`HomeViewModel.kt:567-588`).
 - **joins:** [ExpiryStatus](../inventory/expiry-status.md); [device preferences](device-preferences.md); `ExpiringProductsScreen`.
 - **looks-like-but-is-not:** `AutoBackupWorker` shares `notifications/` package but does backup export, not alerts.
 
@@ -49,7 +49,7 @@ Citations: `app/src/main/java/com/mibotiquin/notifications/ExpiryCheckWorker.kt:
 
 ## Discrepancy to verify
 
-`ProductActionReceiver` is not declared in `app/src/main/AndroidManifest.xml` (no `<receiver>` entry); notification actions use explicit `PendingIntent.getBroadcast` to it (`ExpiryNotificationHelper.kt:69-89`). Verify delivery on device.
+`ProductActionReceiver` is declared in `app/src/main/AndroidManifest.xml` (`exported=false`): without that entry the explicit broadcasts are silently dropped.
 
 ## See
 

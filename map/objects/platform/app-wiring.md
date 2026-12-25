@@ -14,17 +14,18 @@ entity: app/src/main/java/com/mibotiquin/MiBotiquinApplication.kt
 
 ## Why this shape
 
-No Hilt/Koin: a single lazy `DiContainer` (`MiBotiquinApplication.kt:88-159`) constructs DB, repository, transfer managers, Retrofit clients (GitHub + CIMA) and a `ViewModelProvider.Factory` that maps only `HomeViewModel`, `ScannerViewModel`, `LocalTransferViewModel`. `HomeViewModel` is created with the Activity as owner and shared by Home, Settings and Expiring (`AppNavHost.kt:54-60`, `:110-125`).
+No Hilt/Koin: a single lazy `DiContainer` (`MiBotiquinApplication.kt:88-162`) constructs DB, repository, transfer managers, Retrofit clients (GitHub + CIMA) and a `ViewModelProvider.Factory` that maps only `HomeViewModel`, `ScannerViewModel`, `LocalTransferViewModel`. `HomeViewModel` is created with the Activity as owner and shared by Home, Settings and Expiring (`AppNavHost.kt:58-64`, `:122-149`).
 
 ## Shape
 
 - Startup: channel + `ExpiryCheckWorker` daily at `notifHour` + `AutoBackupWorker` every 7 days (`MiBotiquinApplication.kt:31-74`).
-- Incoming intents: `VIEW`/`SEND` JSON → `incomingImportUri`; `EXTRA_OPEN_EXPIRING` → `openExpiringScreen` (`MainActivity.kt:43-61`, manifest filters at `AndroidManifest.xml:36-60`).
-- Routes: `setup` (start when `isFirstRun`), `home`, `settings`, `expiring`, `scanner` with deep link `mibotiquin://scan` (`AppNavHost.kt:35-45`, `:62-152`).
-- Scanner returns data to Home via previous back-stack `savedStateHandle` keys `scanned_*` (`AppNavHost.kt:133-146`).
-- Global dialogs/effects: cabinet dialogs, update dialogs, toasts, incoming import, open-expiring (`AppNavHost.kt:154-281`).
+- Incoming intents: `VIEW`/`SEND` JSON → `incomingImportUri`; `EXTRA_OPEN_EXPIRING` → `openExpiringScreen` (`MainActivity.kt:45-73`, manifest filters at `AndroidManifest.xml:36-60`).
+- Routes: `setup` (start when `isFirstRun`), `home`, `settings`, `expiring`, `scanner`; `settings` takes an optional `section` (`AppNavHost.kt:37-49`, `:66-173`).
+- Scanner returns data to Home via previous back-stack `savedStateHandle` keys `scanned_*` (`AppNavHost.kt:154-167`).
+- Entry points: icon shortcuts (`app/src/main/res/xml/shortcuts.xml`) fire `mibotiquin://scan` / `mibotiquin://review`; `MainActivity.handleIntent` turns them, notification taps and incoming files into `DiContainer` flows. Intents are ignored on recreation and when relaunched from Recents.
+- Global dialogs/effects: cabinet dialogs, update dialogs, toasts, incoming import, open-expiring, open-scanner (`AppNavHost.kt:175-320`).
 
-Citations: `app/src/main/java/com/mibotiquin/MiBotiquinApplication.kt:27`, `:88`, `app/src/main/java/com/mibotiquin/presentation/navigation/AppNavHost.kt:48`
+Citations: `app/src/main/java/com/mibotiquin/MiBotiquinApplication.kt:27`, `:88`, `app/src/main/java/com/mibotiquin/presentation/navigation/AppNavHost.kt:52`
 
 ## Connected to
 

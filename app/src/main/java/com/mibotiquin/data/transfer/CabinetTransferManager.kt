@@ -289,22 +289,6 @@ class CabinetTransferManager(
         } ?: error("No se pudo escribir el fichero")
     }.isSuccess
 
-    /** Exporta a una carpeta SAF (árbol elegido por el usuario) usando DocumentFile. */
-    suspend fun exportCabinetToFolder(
-        cabinetId: String,
-        treeUri: Uri,
-        fileName: String
-    ): Boolean = runCatching {
-        val folder = DocumentFile.fromTreeUri(context, treeUri)
-            ?: error("Carpeta de backups no accesible")
-        val doc = folder.createFile("application/json", fileName)
-            ?: error("No se pudo crear el fichero en la carpeta")
-        val json = exportJson(cabinetId) ?: error("No se pudo leer el botiquín")
-        context.contentResolver.openOutputStream(doc.uri)?.use { out ->
-            out.write(json.toByteArray(Charsets.UTF_8))
-        } ?: error("No se pudo escribir el fichero")
-    }.isSuccess
-
     // ---- Ficheros temporales compartibles (share sheet) ----
 
     /** Botiquín activo a fichero temporal en cacheDir — para compartir por el share sheet. */

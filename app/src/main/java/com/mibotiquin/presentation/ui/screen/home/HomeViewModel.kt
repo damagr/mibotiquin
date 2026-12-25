@@ -62,10 +62,22 @@ class HomeViewModel(
     private val _useCamera = MutableStateFlow(preferences.useCamera)
     val useCamera: StateFlow<Boolean> = _useCamera.asStateFlow()
 
-    fun onToggleCamera() {
-        val next = !_useCamera.value
-        preferences.useCamera = next
-        _useCamera.value = next
+    fun setUseCamera(enabled: Boolean) {
+        preferences.useCamera = enabled
+        _useCamera.value = enabled
+    }
+
+    /** Nombre de la carpeta de copias automáticas; null = sin carpeta (no se hacen) */
+    private val _backupFolder = MutableStateFlow(
+        if (preferences.backupFolderUri == null) null else preferences.backupFolderDisplayName ?: "Carpeta elegida"
+    )
+    val backupFolder: StateFlow<String?> = _backupFolder.asStateFlow()
+
+    fun setBackupFolder(uri: Uri): Boolean {
+        val ok = preferences.saveBackupFolder(context, uri)
+        if (ok) _backupFolder.value = preferences.backupFolderDisplayName ?: "Carpeta elegida"
+        else showToast("No se puede usar esa carpeta. Elige otra.")
+        return ok
     }
 
     // ---- Botiquines ----
@@ -101,6 +113,11 @@ class HomeViewModel(
         // Al arrancar (VM de scope Activity, una vez por sesión):
         // - con botiquines → restaura el activo persistido (o el primero)
         // - sin ninguno → pide crear el primero (tras setup o tras borrar el último)
+        viewModelScope.launch {
+            // Versiones anteriores guardaban "Carpeta" como nombre: se relee el real
+            val name = withContext(Dispatchers.IO) { preferences.readBackupFolderName(context) }
+            if (name != null) _backupFolder.value = name
+        }
         viewModelScope.launch {
             val list = getCabinetsUseCase().first()
             if (list.isEmpty()) {
@@ -306,6 +323,15 @@ class HomeViewModel(
         preferences.activeCabinetId = cabinet.id
     }
 
+    /** Activa un botiquín recién importado (o el primero): consulta fresca, sin depender de [cabinets] */
+    private suspend fun activateImported(id: String?) {
+        val list = getCabinetsUseCase().first()
+        val cabinet = list.firstOrNull { it.id == id } ?: list.firstOrNull() ?: return
+        _activeCabinet.value = cabinet
+        preferences.activeCabinetId = cabinet.id
+        _showCreateCabinet.value = false
+    }
+
     fun onShowCreateCabinet(show: Boolean) { _showCreateCabinet.value = show }
 
     fun createCabinet(name: String) {
@@ -319,6 +345,7 @@ class HomeViewModel(
             } catch (e: Exception) {
                 // Nombre duplicado u otro error: aviso sin cerrar el diálogo
                 showToast(e.message ?: "No se pudo crear el botiquín")
+                if (_activeCabinet.value == null) _showCreateCabinet.value = true
             }
         }
     }
@@ -375,10 +402,10 @@ class HomeViewModel(
                 "mibotiquin_backup_${System.currentTimeMillis()}.json"
             )
             if (file == null) {
-                _transferEvent.value = "Error al compartir backup"
+                _transferEvent.value = "Error al compartir la copia"
                 return@launch
             }
-            launchShareSheet(file, "Compartir backup ($count botiquines)")
+            launchShareSheet(file, "Compartir copia ($count botiquines)")
         }
     }
 
@@ -430,12 +457,14 @@ class HomeViewModel(
             }
             when (result) {
                 is CabinetTransferManager.ImportResult.Success -> {
-                    selectCabinet(result.cabinetId)
+                    activateImported(result.cabinetId)
                     _transferEvent.value = "Botiquín '${result.name}' importado (${result.productCount} productos)"
                 }
                 is CabinetTransferManager.ImportResult.MultiSuccess -> {
+                    // Móvil nuevo: restaurar la copia evita tener que crear un botiquín
+                    if (_activeCabinet.value == null) activateImported(null)
                     _transferEvent.value =
-                        "Backup restaurado (${result.cabinetCount} botiquines, ${result.productCount} productos)"
+                        "Copia restaurada (${result.cabinetCount} botiquines, ${result.productCount} productos)"
                 }
                 is CabinetTransferManager.ImportResult.RejectedOlderLocal ->
                     _transferEvent.value = "Importación rechazada: tu versión local es más reciente"
@@ -455,7 +484,7 @@ class HomeViewModel(
     fun exportBackup(uri: Uri) {
         viewModelScope.launch {
             val (ok, count) = transferManager.exportAllTo(uri)
-            _transferEvent.value = if (ok) "Backup exportado ($count botiquines)" else "Error al exportar backup"
+            _transferEvent.value = if (ok) "Copia guardada ($count botiquines)" else "Error al guardar la copia"
         }
     }
 
@@ -476,9 +505,6 @@ class HomeViewModel(
     fun addCustomCategoryQuick(name: String) {
         viewModelScope.launch { addCustomCategory(name) }
     }
-
-    /** ¿Hay carpeta de backups configurada? (si no, no se hacen backups automáticos) */
-    fun hasBackupFolder(): Boolean = preferences.backupFolderUri != null
 
     suspend fun renameCustomCategory(id: String, newName: String) {
         try {
@@ -531,11 +557,8 @@ class HomeViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    // El silencio vive en preferencias (no es observable): se relee al silenciar desde aquí
-    private val silenceChanges = MutableStateFlow(0)
-
     /** Productos por revisar con el aviso silenciado en su estado actual */
-    val silencedIds: StateFlow<Set<Long>> = combine(expiringProducts, silenceChanges) { list, _ ->
+    val silencedIds: StateFlow<Set<Long>> = combine(expiringProducts, preferences.notifStateChanges) { list, _ ->
         list.filter { p ->
             preferences.notifState(p.product.id)?.let { it.silenced && it.status == p.expiryStatus.name } == true
         }.map { it.product.id }.toSet()
@@ -550,7 +573,6 @@ class HomeViewModel(
             )
             ExpiryNotificationHelper.cancelProduct(context, p.product.id)
         }
-        silenceChanges.value++
     }
 
     /** Eliminar productos seleccionados */
@@ -596,24 +618,23 @@ class HomeViewModel(
         updateJob?.cancel()
         updateJob = viewModelScope.launch {
             try {
-                val activeId = _activeCabinet.value?.id
-                if (activeId == null) {
-                    _updateState.value = UpdateState.Error("No hay botiquín activo")
-                    return@launch
-                }
                 val backupFolderUri = preferences.backupFolderUri
                 if (backupFolderUri == null) {
                     _updateState.value = UpdateState.Error(
-                        "No hay carpeta de backups configurada. Elige una en ⚙ → Carpeta de backups."
+                        "Antes de actualizar se guarda una copia de tus datos. Elige en qué carpeta.",
+                        needsFolder = true
                     )
                     return@launch
                 }
                 val fileName = "mibotiquin_backup_${BuildConfig.VERSION_NAME}_${System.currentTimeMillis()}.json"
-                val backupOk = transferManager.exportCabinetToFolder(
-                    activeId, Uri.parse(backupFolderUri), fileName
+                val backupOk = transferManager.exportAllToFolder(
+                    Uri.parse(backupFolderUri), fileName
                 )
                 if (!backupOk) {
-                    _updateState.value = UpdateState.Error("No se pudo crear el backup. Revisa la carpeta en ⚙ → Carpeta de backups.")
+                    _updateState.value = UpdateState.Error(
+                        "No se pudo guardar la copia de seguridad. Elige la carpeta otra vez.",
+                        needsFolder = true
+                    )
                     return@launch
                 }
 
@@ -621,7 +642,7 @@ class HomeViewModel(
                 val apkUrl = release.assets.firstOrNull()?.browserDownloadUrl
                 if (apkUrl == null) {
                     _updateState.value = UpdateState.Error(
-                        "El APK aún no está disponible (el build puede seguir en curso). Inténtalo en unos minutos."
+                        "La actualización aún se está preparando. Inténtalo en unos minutos."
                     )
                     return@launch
                 }

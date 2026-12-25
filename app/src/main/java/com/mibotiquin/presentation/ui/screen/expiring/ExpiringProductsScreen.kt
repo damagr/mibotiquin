@@ -1,12 +1,10 @@
 package com.mibotiquin.presentation.ui.screen.expiring
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,20 +12,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,7 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mibotiquin.domain.model.ExpiryStatus
 import com.mibotiquin.domain.model.ProductUiModel
+import com.mibotiquin.presentation.ui.components.ConfirmDeleteDialog
 import com.mibotiquin.presentation.ui.components.ExpiryTile
+import com.mibotiquin.presentation.ui.components.NoteCard
+import com.mibotiquin.presentation.ui.components.PrimaryButton
+import com.mibotiquin.presentation.ui.components.ScreenHeader
+import com.mibotiquin.presentation.ui.components.SecondaryButton
 import com.mibotiquin.presentation.ui.screen.home.HomeViewModel
 
 /**
@@ -77,16 +70,7 @@ fun ExpiringProductsScreen(
     val selected = products.filter { it.product.id in selectedIds }
 
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp, top = 8.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
-        }
-        Text(
-            text = "Por revisar",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier
-                .padding(horizontal = 20.dp)
-                .semantics { heading() }
-        )
+        ScreenHeader(title = "Por revisar", onBack = onBack)
 
         if (products.isEmpty()) {
             Column(
@@ -131,14 +115,9 @@ fun ExpiringProductsScreen(
                 }
             }
             if (expired.isNotEmpty()) item(key = "sigre") {
-                Text(
+                NoteCard(
                     text = "Lleva los caducados al punto SIGRE de tu farmacia.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .padding(20.dp)
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
-                        .padding(16.dp)
+                    modifier = Modifier.padding(20.dp)
                 )
             }
         }
@@ -160,49 +139,38 @@ fun ExpiringProductsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilledTonalButton(
+                SecondaryButton(
+                    text = "Silenciar aviso",
                     onClick = {
                         viewModel.silenceProducts(selected)
                         selectedIds = emptySet()
                     },
                     enabled = selected.isNotEmpty(),
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 54.dp)
-                ) { Text("Silenciar aviso") }
-                Button(
+                    modifier = Modifier.weight(1f)
+                )
+                PrimaryButton(
+                    text = "Eliminar",
                     onClick = { showDeleteConfirm = true },
                     enabled = selected.isNotEmpty(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    ),
-                    modifier = Modifier.weight(1f).heightIn(min = 54.dp)
-                ) { Text("Eliminar") }
+                    destructive = true,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
 
     // Confirmación del borrado en lote (mismo patrón que el borrado individual)
     if (showDeleteConfirm && selected.isNotEmpty()) {
-        val what = selected.singleOrNull()?.let { "\"${it.product.name}\"" } ?: "${selected.size} productos"
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Eliminar productos") },
-            text = { Text("¿Eliminar $what? Esta acción no se puede deshacer.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        viewModel.deleteProducts(selected)
-                        selectedIds = emptySet()
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) { Text("Eliminar") }
+        val what = selected.singleOrNull()?.let { "«${it.product.name}»" } ?: "${selected.size} productos"
+        ConfirmDeleteDialog(
+            title = if (selected.size == 1) "Eliminar producto" else "Eliminar productos",
+            text = "¿Eliminar $what? No se puede deshacer.",
+            onConfirm = {
+                showDeleteConfirm = false
+                viewModel.deleteProducts(selected)
+                selectedIds = emptySet()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancelar") }
-            }
+            onDismiss = { showDeleteConfirm = false }
         )
     }
 }

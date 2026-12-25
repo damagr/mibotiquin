@@ -26,15 +26,15 @@ Input is local cabinets/products (or incoming JSON from a file, share intent, or
 
 ## Why this shape
 
-Whole-cabinet last-write-wins keeps merging deterministic without per-product conflict UI; equal timestamps mean identical data; older local rejects; newer remote replaces (`CabinetTransferManager.kt:367-381`). Families are recreated by display name before products are inserted (`:397-417`), and a colliding cabinet id with a different name gets a fresh UUID (`:386-394`).
+Whole-cabinet last-write-wins keeps merging deterministic without per-product conflict UI; equal timestamps mean identical data; older local rejects; newer remote replaces (`CabinetTransferManager.kt:351-365`). Families are recreated by display name before products are inserted (`:397-417`), and a colliding cabinet id with a different name gets a fresh UUID (`:386-394`).
 
 ## Steps
 
-1. Export: Home/Settings calls `exportJson`, `exportAllJson`, `exportCabinetToShareFile`, `exportAllToShareFile`, or SAF `exportAllToFolder`/`exportCabinetToFolder` (`CabinetTransferManager.kt:207-348`, `HomeViewModel.kt:348-418`).
-2. Incoming file via `ACTION_VIEW`/`ACTION_SEND` → `MainActivity.handleIntent` → `incomingImportUri` → `HomeViewModel.importCabinet` → `transferManager.importAny` (`MainActivity.kt:51-60`, `AppNavHost.kt:211-218`, `HomeViewModel.kt:420-452`).
-3. Or direct transfer: `LocalTransfer.startReceiving`/`sendTo` sends JSON over socket; receiver calls `importJson` and replies ACK (`LocalTransfer.kt:60-126`, `:208-225`; UI in `LocalTransferViewModel.kt`).
+1. Export: Home/Settings calls `exportJson`, `exportAllJson`, `exportCabinetToShareFile`, `exportAllToShareFile`, or SAF `exportAllToFolder` (`CabinetTransferManager.kt:207-332`, `HomeViewModel.kt:375-445`).
+2. Incoming file via `ACTION_VIEW`/`ACTION_SEND` → `MainActivity.handleIntent` → `incomingImportUri` → `HomeViewModel.importCabinet` → `transferManager.importAny` (`MainActivity.kt:63-72`, `AppNavHost.kt:244-251`, `HomeViewModel.kt:447-481`).
+3. Or direct transfer: `LocalTransfer.startReceiving`/`sendTo` sends JSON over socket; receiver calls `importJson` and replies ACK (`LocalTransfer.kt:60-126`, `:210-227`; UI in `LocalTransferViewModel.kt`).
 4. `importJson` detects `[` (backup array) vs `{` (product or cabinet payload), applies merge, returns `ImportResult` (`CabinetTransferManager.kt:122-161`).
-5. On Success/MultiSuccess/ProductAdded, callers run `ExpiryCheckWorker.runCheck` immediately (`HomeViewModel.kt:423-429`, `LocalTransfer.kt:81-85`).
+5. On Success/MultiSuccess/ProductAdded, callers run `ExpiryCheckWorker.runCheck` immediately (`HomeViewModel.kt:450-456`, `LocalTransfer.kt:81-85`).
 6. Weekly `AutoBackupWorker` overwrites `mibotiquin_auto_backup.json` in the chosen SAF folder (`AutoBackupWorker.kt:18-31`).
 
 ## If you change this

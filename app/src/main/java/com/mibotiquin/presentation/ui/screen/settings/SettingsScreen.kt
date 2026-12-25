@@ -1,1021 +1,591 @@
 package com.mibotiquin.presentation.ui.screen.settings
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.HelpOutline
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mibotiquin.BuildConfig
 import com.mibotiquin.data.transfer.LocalTransfer
 import com.mibotiquin.domain.model.Category
+import com.mibotiquin.presentation.ui.components.BodyText
+import com.mibotiquin.presentation.ui.components.ConfirmDeleteDialog
+import com.mibotiquin.presentation.ui.components.Group
+import com.mibotiquin.presentation.ui.components.GroupRow
+import com.mibotiquin.presentation.ui.components.NameDialog
+import com.mibotiquin.presentation.ui.components.NoteCard
+import com.mibotiquin.presentation.ui.components.PillChip
+import com.mibotiquin.presentation.ui.components.ReminderPicker
+import com.mibotiquin.presentation.ui.components.ScreenHeader
 import com.mibotiquin.presentation.ui.screen.home.HomeViewModel
-import com.mibotiquin.presentation.ui.theme.MiBotiquinTheme
 import com.mibotiquin.ui.UpdateState
 import kotlinx.coroutines.launch
 
+/** Apartados de Ajustes; [parent] es adónde vuelve "atrás" (null = menú) */
+enum class SettingsSection(val title: String, val parent: SettingsSection? = null) {
+    CABINETS("Botiquines"),
+    FAMILIES("Familias"),
+    REMINDERS("Avisos de caducidad"),
+    SHARE("Compartir"),
+    SEND("Enviar a otro móvil", SHARE),
+    RECEIVE("Recibir de otro móvil", SHARE),
+    BACKUP("Copias de seguridad"),
+    HELP("Cómo funciona")
+}
+
+/**
+ * Ajustes: menú y apartados. [initialSection] abre un apartado directamente (desde Inicio o
+ * desde un aviso); en ese caso "atrás" sale de Ajustes en vez de pasar por el menú.
+ */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    viewModel: HomeViewModel = viewModel(),
-    transferViewModel: LocalTransferViewModel = viewModel()
+    viewModel: HomeViewModel,
+    transferViewModel: LocalTransferViewModel,
+    initialSection: SettingsSection? = null
 ) {
-    val activeCabinet by viewModel.activeCabinet.collectAsStateWithLifecycle()
-    val cabinets by viewModel.cabinets.collectAsStateWithLifecycle()
-    val useCamera by viewModel.useCamera.collectAsStateWithLifecycle()
-    val ctx = LocalContext.current
-    val viewModelToast by viewModel.toastMessage.collectAsStateWithLifecycle()
-
-    // Transferencia directa: dispositivos + estados + resultado
-    val devices by transferViewModel.devices.collectAsStateWithLifecycle()
-    val searching by transferViewModel.searching.collectAsStateWithLifecycle()
-    val listening by transferViewModel.listening.collectAsStateWithLifecycle()
-    val sending by transferViewModel.sending.collectAsStateWithLifecycle()
-    val transferResult by transferViewModel.transferResult.collectAsStateWithLifecycle()
-    var showSendDialog by rememberSaveable { mutableStateOf(false) }
-    var showReceiveDialog by rememberSaveable { mutableStateOf(false) }
-
-    // Estado de actualización (para el feedback "Comprobando…" del botón en Acerca de)
-    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
-
-    // Avisos de caducidad (día del mes + hora)
-    val notifDayOfMonth by viewModel.notifDayOfMonth.collectAsStateWithLifecycle()
-    val notifHour by viewModel.notifHour.collectAsStateWithLifecycle()
-    var showCooldownDialog by rememberSaveable { mutableStateOf(false) }
-    var showHourDialog by rememberSaveable { mutableStateOf(false) }
-
-    // LaunchedEffect para mostrar toast cuando el ViewModel emite mensaje
-    LaunchedEffect(viewModelToast) {
-        viewModelToast?.let { msg ->
-            Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-            viewModel.clearToast()
-        }
+    val context = LocalContext.current
+    var section by rememberSaveable { mutableStateOf(initialSection) }
+    val goBack = {
+        if (section == initialSection) onBack() else section = section?.parent
     }
+    BackHandler(onBack = goBack)
 
-    // Resultado de transferencia directa: toast + cerrar el diálogo correspondiente
+    // Resultado de una transferencia directa: aviso y vuelta a Compartir
+    val transferResult by transferViewModel.transferResult.collectAsStateWithLifecycle()
     LaunchedEffect(transferResult) {
         transferResult?.let { result ->
-            val msg = when (result) {
+            val message = when (result) {
                 is LocalTransfer.TransferResult.Sent -> "Enviado a ${result.deviceName}"
                 is LocalTransfer.TransferResult.Received ->
                     "${result.description} recibido (${result.productCount} productos)"
                 is LocalTransfer.TransferResult.RejectedOlderLocal ->
-                    "Transferencia rechazada: tu versión local es más reciente"
+                    "No se ha importado: tu versión es más reciente"
                 is LocalTransfer.TransferResult.Error -> result.message
             }
-            Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
-            if (result !is LocalTransfer.TransferResult.Error) {
-                showSendDialog = false
-                showReceiveDialog = false
-            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            if (result !is LocalTransfer.TransferResult.Error) section = SettingsSection.SHARE
             transferViewModel.consumeResult()
         }
     }
 
-    // Launchers SAF (las acciones de backup/compartir viven aquí desde la migración)
-    val exportBackupLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri -> uri?.let(viewModel::exportBackup) }
-    val importBackupLauncher = rememberLauncherForActivityResult(
+    val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let(viewModel::importCabinet) }
-    val shareCabinetLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        uri?.let {
-            val name = activeCabinet?.name ?: "botiquin"
-            viewModel.shareCabinet(it)
+    val onImport = { importLauncher.launch(arrayOf("application/json")) }
+
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+        ScreenHeader(title = section?.title ?: "Ajustes", onBack = goBack)
+        // key: cada apartado empieza arriba, sin heredar el desplazamiento del anterior
+        key(section) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                when (section) {
+                    null -> Menu(viewModel, onOpen = { section = it })
+                    SettingsSection.CABINETS -> Cabinets(viewModel)
+                    SettingsSection.FAMILIES -> Families(viewModel)
+                    SettingsSection.REMINDERS -> Reminders(viewModel)
+                    SettingsSection.SHARE -> Share(viewModel, onImport, onOpen = { section = it })
+                    SettingsSection.SEND -> Send(viewModel, transferViewModel)
+                    SettingsSection.RECEIVE -> Receive(transferViewModel)
+                    SettingsSection.BACKUP -> Backups(viewModel, onImport)
+                    SettingsSection.HELP -> Help()
+                }
+            }
         }
     }
-    var backupFolderSet by remember { mutableStateOf(viewModel.hasBackupFolder()) }
-    val backupFolderLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri?.let {
-            saveBackupFolder(ctx, it)
-            backupFolderSet = true
-        }
+}
+
+@Composable
+private fun Menu(viewModel: HomeViewModel, onOpen: (SettingsSection) -> Unit) {
+    val activeCabinet by viewModel.activeCabinet.collectAsStateWithLifecycle()
+    val cabinets by viewModel.cabinets.collectAsStateWithLifecycle()
+    val categories by viewModel.allCategories.collectAsStateWithLifecycle()
+    val useCamera by viewModel.useCamera.collectAsStateWithLifecycle()
+    val day by viewModel.notifDayOfMonth.collectAsStateWithLifecycle()
+    val hour by viewModel.notifHour.collectAsStateWithLifecycle()
+    val backupFolder by viewModel.backupFolder.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+
+    Group("Tu botiquín") {
+        GroupRow(
+            title = SettingsSection.CABINETS.title,
+            subtitle = activeCabinet?.name?.let { name ->
+                if (cabinets.size > 1) "$name y ${cabinets.size - 1} más" else name
+            },
+            icon = Icons.Filled.Inventory2,
+            onClick = { onOpen(SettingsSection.CABINETS) }
+        )
+        GroupRow(
+            title = SettingsSection.FAMILIES.title,
+            subtitle = categories.joinToString { it.displayName },
+            icon = Icons.Filled.LocalOffer,
+            onClick = { onOpen(SettingsSection.FAMILIES) }
+        )
     }
+    Group("Avisos y cámara") {
+        GroupRow(
+            title = SettingsSection.REMINDERS.title,
+            subtitle = "El día $day de cada mes, a las %02d:00".format(hour),
+            icon = Icons.Filled.Notifications,
+            onClick = { onOpen(SettingsSection.REMINDERS) }
+        )
+        GroupRow(
+            title = "Escanear con la cámara",
+            subtitle = if (useCamera) "Lee el código de la caja" else "Escribes los datos a mano",
+            icon = Icons.Filled.PhotoCamera,
+            rowModifier = Modifier.toggleable(
+                value = useCamera,
+                role = Role.Switch,
+                onValueChange = viewModel::setUseCamera
+            ),
+            trailing = { Switch(checked = useCamera, onCheckedChange = null) }
+        )
+    }
+    Group("Tus datos") {
+        GroupRow(
+            title = SettingsSection.SHARE.title,
+            subtitle = "Con otro móvil o con un fichero",
+            icon = Icons.Filled.Share,
+            onClick = { onOpen(SettingsSection.SHARE) }
+        )
+        GroupRow(
+            title = SettingsSection.BACKUP.title,
+            subtitle = backupFolder?.let { "Cada semana en «$it»" } ?: "Desactivadas: falta elegir carpeta",
+            icon = Icons.Filled.Backup,
+            onClick = { onOpen(SettingsSection.BACKUP) }
+        )
+    }
+    Group("La app") {
+        GroupRow(
+            title = SettingsSection.HELP.title,
+            icon = Icons.AutoMirrored.Filled.HelpOutline,
+            onClick = { onOpen(SettingsSection.HELP) }
+        )
+        val checking = updateState is UpdateState.Checking
+        GroupRow(
+            title = if (checking) "Buscando…" else "Buscar actualizaciones",
+            subtitle = "Tienes la versión ${BuildConfig.VERSION_NAME}",
+            icon = Icons.Filled.SystemUpdate,
+            onClick = { if (!checking) viewModel.checkForUpdate(userInitiated = true) }
+        )
+    }
+}
 
-    // Navegación interna de Ajustes (menú ↔ sub-pantallas) sin tocar el NavHost
-    var section by rememberSaveable { mutableStateOf<String?>(null) }
-    var showHelpDialog by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = section != null) { section = null }
+@Composable
+private fun Cabinets(viewModel: HomeViewModel) {
+    val cabinets by viewModel.cabinets.collectAsStateWithLifecycle()
+    val activeCabinet by viewModel.activeCabinet.collectAsStateWithLifecycle()
 
-    MiBotiquinTheme {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Header: ← vuelve al menú (o sale) · título según la sección
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(start = 8.dp, end = 16.dp, top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { if (section == null) onBack() else section = null }) {
+    BodyText("El que elijas es el que ves en Inicio.")
+    Group {
+        cabinets.forEach { cabinet ->
+            val active = cabinet.id == activeCabinet?.id
+            GroupRow(
+                title = cabinet.name,
+                subtitle = if (active) "En uso" else null,
+                rowModifier = Modifier.selectable(
+                    selected = active,
+                    role = Role.RadioButton,
+                    onClick = { viewModel.selectCabinet(cabinet.id) }
+                ),
+                leading = { RadioButton(selected = active, onClick = null) },
+                trailing = {
+                    IconButton(onClick = { viewModel.onRequestDeleteCabinet(cabinet) }) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (section == null) "Atrás" else "Volver al menú",
-                            tint = MaterialTheme.colorScheme.primary
+                            Icons.Filled.DeleteOutline,
+                            contentDescription = "Eliminar ${cabinet.name}",
+                            tint = MaterialTheme.colorScheme.error
                         )
                     }
-                    Text(
-                        text = settingsSectionTitle(section),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.padding(start = 4.dp)
-                    )
                 }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    when (section) {
-
-                        // ================= MENÚ =================
-                        null -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                SettingsMenuRow(
-                                    icon = Icons.Filled.Inventory2,
-                                    title = "Botiquines",
-                                    subtitle = activeCabinet?.name,
-                                    onClick = { section = "cabinets" }
-                                )
-                                SettingsMenuRow(
-                                    icon = Icons.Filled.LocalOffer,
-                                    title = "Familias de medicamentos",
-                                    onClick = { section = "families" }
-                                )
-                                SettingsMenuRow(
-                                    icon = Icons.Filled.Share,
-                                    title = "Compartir y transferir",
-                                    onClick = { section = "share" }
-                                )
-                                SettingsMenuRow(
-                                    icon = Icons.Filled.Backup,
-                                    title = "Copias de seguridad",
-                                    subtitle = if (backupFolderSet) "Automáticas semanales" else "Sin carpeta configurada",
-                                    onClick = { section = "backup" }
-                                )
-                                SettingsMenuRow(
-                                    icon = Icons.Filled.Notifications,
-                                    title = "Avisos de caducidad",
-                                    subtitle = "día $notifDayOfMonth de cada mes · %02d:00".format(notifHour),
-                                    onClick = { section = "notifications" }
-                                )
-                                // Cámara: ajuste único → switch inline
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.PhotoCamera,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(start = 16.dp)
-                                    ) {
-                                        Text("Cámara", style = MaterialTheme.typography.titleMedium)
-                                        Text(
-                                            text = "Escanear códigos con la cámara",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Switch(
-                                        checked = useCamera,
-                                        onCheckedChange = { viewModel.onToggleCamera() }
-                                    )
-                                }
-                                SettingsMenuRow(
-                                    icon = Icons.Filled.Info,
-                                    title = "Acerca de",
-                                    subtitle = "v${BuildConfig.VERSION_NAME}",
-                                    onClick = { section = "about" }
-                                )
-                            }
-                        }
-
-                        // ================= BOTIQUINES =================
-                        "cabinets" -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = "Elige el botiquín activo",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
-                                // Lista de botiquines: toque para cambiar el activo
-                                cabinets.forEach { cabinet ->
-                                    val isActive = cabinet.id == activeCabinet?.id
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { viewModel.selectCabinet(cabinet.id) }
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        RadioButton(
-                                            selected = isActive,
-                                            onClick = { viewModel.selectCabinet(cabinet.id) }
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = cabinet.name,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = if (isActive) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.onSurface
-                                            )
-                                            if (isActive) {
-                                                Text(
-                                                    text = "Activo",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                            }
-                                        }
-                                    }
-                                    HorizontalDivider()
-                                }
-
-                                // Acción principal de la pantalla → relleno
-                                Button(
-                                    onClick = { viewModel.onShowCreateCabinet(true) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 8.dp)
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null)
-                                    Text("  Nuevo botiquín")
-                                }
-
-                                HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
-
-                                // Destructiva → fila roja discreta al final
-                                TextButton(
-                                    onClick = {
-                                        activeCabinet?.let { viewModel.onRequestDeleteCabinet(it) }
-                                    },
-                                    colors = ButtonDefaults.textButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.error
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Delete,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text("  Eliminar botiquín actual")
-                                }
-                            }
-                        }
-
-                        // ================= FAMILIAS =================
-                        "families" -> {
-                            CategoryManagementSection(viewModel = viewModel)
-                        }
-
-                        // ================= COMPARTIR Y TRANSFERIR =================
-                        "share" -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = "Misma red WiFi, sin ficheros. Si no compartís red: activa el punto de acceso en uno de los dos móviles y conecta el otro a él.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Button(
-                                    onClick = {
-                                        transferViewModel.startDiscovery()
-                                        showSendDialog = true
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
-                                    Text("  Enviar a otro dispositivo")
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        transferViewModel.startReceiving()
-                                        showReceiveDialog = true
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Filled.Download, contentDescription = null)
-                                    Text("  Recibir de otro dispositivo")
-                                }
-
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                                Text(
-                                    text = "Ficheros: guarda el botiquín activo o cárgalo desde un fichero (gestor de archivos, WhatsApp, Drive…).",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                OutlinedButton(
-                                    onClick = { shareCabinetLauncher.launch("botiquin.json") },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Filled.Upload, contentDescription = null)
-                                    Text("  Exportar botiquín")
-                                }
-                                OutlinedButton(
-                                    onClick = { importBackupLauncher.launch(arrayOf("application/json")) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Filled.Download, contentDescription = null)
-                                    Text("  Importar botiquín")
-                                }
-                            }
-                        }
-
-                        // ================= COPIAS DE SEGURIDAD =================
-                        "backup" -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = "El backup incluye TODOS tus botiquines. Se restaura automáticamente solo si eliges el fichero.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (!backupFolderSet) {
-                                    Text(
-                                        text = "⚠ No has elegido carpeta de backups: los backups automáticos (semanal y previo a actualizar) no se harán.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                                Button(
-                                    onClick = { exportBackupLauncher.launch("mibotiquin_backup.json") },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Filled.Upload, contentDescription = null)
-                                    Text("  Exportar backup")
-                                }
-                                OutlinedButton(
-                                    onClick = { importBackupLauncher.launch(arrayOf("application/json")) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Filled.Download, contentDescription = null)
-                                    Text("  Restaurar backup")
-                                }
-
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                                Text(
-                                    text = "Carpeta de backups automáticos (semanal y antes de actualizar la app).",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                OutlinedButton(
-                                    onClick = { backupFolderLauncher.launch(Uri.EMPTY) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Filled.FolderOpen, contentDescription = null)
-                                    Text("  Elegir carpeta")
-                                }
-                            }
-                        }
-
-                        // ================= AVISOS DE CADUCIDAD =================
-                        "notifications" -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = "Te avisamos de los productos que caducan o están caducados. Al empeorar avisa siempre; si sigue igual, avisa el día del mes elegido.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Día del aviso", style = MaterialTheme.typography.bodyLarge)
-                                    OutlinedButton(onClick = { showCooldownDialog = true }) {
-                                        Text("Día $notifDayOfMonth de cada mes")
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Hora del aviso", style = MaterialTheme.typography.bodyLarge)
-                                    OutlinedButton(onClick = { showHourDialog = true }) {
-                                        Text("%02d:00".format(notifHour))
-                                    }
-                                }
-                            }
-                        }
-
-                        // ================= ACERCA DE =================
-                        "about" -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { viewModel.checkForUpdate(userInitiated = true) },
-                                    enabled = updateState !is UpdateState.Checking,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null)
-                                    Text(
-                                        if (updateState is UpdateState.Checking) "  Comprobando…"
-                                        else "  Buscar actualizaciones"
-                                    )
-                                }
-                                OutlinedButton(
-                                    onClick = { showHelpDialog = true },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Filled.HelpOutline, contentDescription = null)
-                                    Text("  ¿Cómo funciona?")
-                                }
-                                Text(
-                                    text = "MiBotiquín v${BuildConfig.VERSION_NAME}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Box(modifier = Modifier.navigationBarsPadding().height(32.dp))
-                }
-            }
-        }
-    }
-
-    // ---- Diálogos de avisos de caducidad ----
-
-    // Día del mes del aviso (1..28)
-    if (showCooldownDialog) {
-        var dayText by remember { mutableStateOf(notifDayOfMonth.toString()) }
-        AlertDialog(
-            onDismissRequest = { showCooldownDialog = false },
-            title = { Text("Día del aviso") },
-            text = {
-                OutlinedTextField(
-                    value = dayText,
-                    onValueChange = { input ->
-                        if (input.length <= 2 && input.all { it.isDigit() }) dayText = input
-                    },
-                    label = { Text("día del mes (1–28)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val day = dayText.toIntOrNull()?.coerceIn(1, 28) ?: notifDayOfMonth
-                    viewModel.setNotifDayOfMonth(day)
-                    showCooldownDialog = false
-                }) { Text("Guardar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCooldownDialog = false }) { Text("Cancelar") }
-            }
-        )
-    }
-
-    // Hora del aviso (0..23, sin minutos)
-    if (showHourDialog) {
-        var hour by remember { mutableStateOf(notifHour) }
-        AlertDialog(
-            onDismissRequest = { showHourDialog = false },
-            title = { Text("Hora del aviso") },
-            text = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(onClick = { if (hour > 0) hour-- }) { Text("−") }
-                    Text(
-                        text = "%02d:00".format(hour),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                    OutlinedButton(onClick = { if (hour < 23) hour++ }) { Text("+") }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.setNotifHour(hour)
-                    showHourDialog = false
-                }) { Text("Guardar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showHourDialog = false }) { Text("Cancelar") }
-            }
-        )
-    }
-
-    // ---- Ayuda: ¿Cómo funciona? ----
-    if (showHelpDialog) {
-        AlertDialog(
-            onDismissRequest = { showHelpDialog = false },
-            title = { Text("¿Cómo funciona?") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text("📷 Añadir productos", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Toca «Añadir» y escanea el código de barras: la app busca el nombre. Después lee la caducidad del DataMatrix o la pones a mano con el calendario.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text("🏷 Familias", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Agrupan tus productos: «Medicamentos» + las que crees tú. Puedes crearlas al vuelo con el chip «Nueva» dentro del formulario.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text("🔔 Avisos de caducidad", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Te avisamos antes de que caduquen, el día del mes y a la hora que elijas. Avisa siempre que un producto empeore; «Silenciar aviso» lo calla hasta que empeore. Si no llegan avisos, excluye la app de la optimización de batería.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text("📤 Compartir y transferir", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "En la misma WiFi, «Enviar/Recibir» pasa el botiquín directo, sin ficheros. Para alguien lejano, usa los ficheros (exportar/importar) o el resumen.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text("💾 Copias de seguridad", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Si eliges una carpeta, se guarda un backup semanal automático y otro antes de cada actualización. También puedes exportar/restaurar a mano.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showHelpDialog = false }) { Text("Entendido") }
-            }
-        )
-    }
-
-    // ---- Diálogos de transferencia directa ----
-
-    // Enviar: elegir QUÉ transferir + DESTINO (dispositivos NSD o share sheet)
-    if (showSendDialog) {
-        // Elección de qué transferir: botiquín activo o backup completo
-        var transferWhat by rememberSaveable { mutableStateOf(TransferWhat.CABINET.name) }
-
-        AlertDialog(
-            onDismissRequest = {
-                showSendDialog = false
-                transferViewModel.stopDiscovery()
-            },
-            title = { Text("Enviar a otro dispositivo") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // --- Paso 1: QUÉ transferir ---
-                    Text("¿Qué quieres transferir?", style = MaterialTheme.typography.titleSmall)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = transferWhat == TransferWhat.CABINET.name,
-                            onClick = { transferWhat = TransferWhat.CABINET.name },
-                            label = { Text("Botiquín activo") }
-                        )
-                        FilterChip(
-                            selected = transferWhat == TransferWhat.BACKUP.name,
-                            onClick = { transferWhat = TransferWhat.BACKUP.name },
-                            label = { Text("Backup completo") }
-                        )
-                    }
-
-                    // --- Paso 2: DESTINO ---
-                    Text("¿A dónde?", style = MaterialTheme.typography.titleSmall)
-                    if (sending) {
-                        Text("Enviando…", style = MaterialTheme.typography.bodyLarge)
-                    } else if (searching && devices.isEmpty()) {
-                        Text(
-                            "Buscando dispositivos con Mi Botiquín en tu red…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else if (devices.isEmpty()) {
-                        Text(
-                            "No se han encontrado dispositivos. Comprueba que el otro móvil tenga Mi Botiquín abierto y estéis en la misma red WiFi (o en su punto de acceso).",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        devices.forEach { device ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        transferViewModel.sendTo(
-                                            device,
-                                            TransferWhat.valueOf(transferWhat),
-                                            activeCabinet?.id
-                                        )
-                                    }
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = device.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-
-                    // Alternativa: compartir por app (share sheet) con lo elegido
-                    OutlinedButton(
-                        onClick = {
-                            showSendDialog = false
-                            transferViewModel.stopDiscovery()
-                            when (TransferWhat.valueOf(transferWhat)) {
-                                TransferWhat.CABINET -> viewModel.shareCabinetDirect()
-                                TransferWhat.BACKUP -> viewModel.shareBackupDirect()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Compartir por app… (WhatsApp, Drive…)")
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showSendDialog = false
-                    transferViewModel.stopDiscovery()
-                }) { Text("Cerrar") }
-            }
-        )
-    }
-
-    // Recibir: escuchando
-    if (showReceiveDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showReceiveDialog = false
-                transferViewModel.stopReceiving()
-            },
-            title = { Text("Recibir de otro dispositivo") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Esperando a que el otro dispositivo envíe su botiquín…",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Text(
-                        text = "Mantén esta pantalla abierta. Si no compartís red WiFi, activa el punto de acceso en el otro móvil y conecta este a él.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showReceiveDialog = false
-                    transferViewModel.stopReceiving()
-                }) { Text("Cancelar") }
-            }
-        )
-    }
-}
-
-/** Título de la pantalla de Ajustes según la sub-sección activa */
-private fun settingsSectionTitle(section: String?): String = when (section) {
-    null -> "Ajustes"
-    "cabinets" -> "Botiquines"
-    "families" -> "Familias de medicamentos"
-    "share" -> "Compartir y transferir"
-    "backup" -> "Copias de seguridad"
-    "notifications" -> "Avisos de caducidad"
-    "about" -> "Acerca de"
-    else -> "Ajustes"
-}
-
-/** Fila de menú (icono + título/subtítulo + chevron) que navega a una sub-pantalla */
-@Composable
-private fun SettingsMenuRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String? = null,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 16.dp)
-        ) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            subtitle?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun CategoryManagementSection(viewModel: HomeViewModel) {
-    val allCategories by viewModel.allCategories.collectAsStateWithLifecycle()
-    val customCategories = allCategories.filterIsInstance<Category.CustomCategory>()
-    var newCategoryName by remember { mutableStateOf("") }
-    var showAddDialog by remember { mutableStateOf(false) }
-    var categoryToDelete by remember { mutableStateOf<Category.CustomCategory?>(null) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var categoryToRename by remember { mutableStateOf<Category.CustomCategory?>(null) }
-    var renameValue by remember { mutableStateOf("") }
-    var showRenameDialog by remember { mutableStateOf(false) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (customCategories.isEmpty()) {
-            Text(
-                text = "No hay familias personalizadas. Pulsa \"Nueva familia\" para crear una.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        } else {
-            customCategories.forEach { category ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = category.displayName,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+        }
+        GroupRow(
+            title = "Nuevo botiquín",
+            icon = Icons.Filled.Add,
+            onClick = { viewModel.onShowCreateCabinet(true) },
+            trailing = {}
+        )
+    }
+}
+
+@Composable
+private fun Families(viewModel: HomeViewModel) {
+    val categories by viewModel.allCategories.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var creating by rememberSaveable { mutableStateOf(false) }
+    // Se guarda el id: la familia puede cambiar mientras el diálogo está abierto
+    var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val custom = categories.filterIsInstance<Category.CustomCategory>()
+
+    BodyText("Agrupan los productos en Inicio.")
+    Group {
+        GroupRow(title = Category.Medicamentos.displayName, subtitle = "Viene con la app")
+        custom.forEach { family ->
+            GroupRow(
+                title = family.displayName,
+                trailing = {
                     Row {
-                        IconButton(
-                            onClick = {
-                                categoryToRename = category
-                                renameValue = category.displayName
-                                showRenameDialog = true
-                            }
-                        ) {
+                        IconButton(onClick = { renamingId = family.id }) {
                             Icon(
-                                imageVector = Icons.Filled.Edit,
-                                contentDescription = "Renombrar familia",
+                                Icons.Filled.Edit,
+                                contentDescription = "Cambiar el nombre de ${family.displayName}",
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
-                        IconButton(
-                            onClick = {
-                                categoryToDelete = category
-                                showDeleteConfirm = true
-                            }
-                        ) {
+                        IconButton(onClick = { deletingId = family.id }) {
                             Icon(
-                                imageVector = Icons.Filled.DeleteOutline,
-                                contentDescription = "Eliminar familia",
+                                Icons.Filled.DeleteOutline,
+                                contentDescription = "Eliminar ${family.displayName}",
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
                     }
                 }
-            }
+            )
         }
-
-        OutlinedButton(
-            onClick = {
-                newCategoryName = ""
-                showAddDialog = true
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Nueva familia")
-        }
-    }
-
-    // Diálogo añadir familia
-    if (showAddDialog) {
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text("Nueva familia") },
-            text = {
-                OutlinedTextField(
-                    value = newCategoryName,
-                    onValueChange = { newCategoryName = it },
-                    label = { Text("Nombre de la familia") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (newCategoryName.trim().isNotBlank()) {
-                            val name = newCategoryName.trim()
-                            viewModel.viewModelScope.launch {
-                                try {
-                                    viewModel.addCustomCategory(name)
-                                    showAddDialog = false
-                                } catch (e: Exception) {
-                                    viewModel.showToast("Error al crear familia: ${e.message}")
-                                }
-                            }
-                        }
-                    }
-                ) { Text("Crear") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Cancelar") }
-            }
+        GroupRow(
+            title = "Nueva familia",
+            icon = Icons.Filled.Add,
+            onClick = { creating = true },
+            trailing = {}
         )
     }
 
-    // Diálogo confirmar eliminar
-    if (showDeleteConfirm) {
-        categoryToDelete?.let { category ->
-            AlertDialog(
-                onDismissRequest = { showDeleteConfirm = false; categoryToDelete = null },
-                title = { Text("Eliminar familia") },
-                text = { Text("¿Eliminar la familia \"${category.displayName}\"? Los productos de esta familia pasarán a \"Medicamentos\".") },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val id = category.id
-                            viewModel.viewModelScope.launch {
-                                try {
-                                    viewModel.deleteCustomCategory(id)
-                                    showDeleteConfirm = false
-                                    categoryToDelete = null
-                                } catch (e: Exception) {
-                                    viewModel.showToast("Error al eliminar familia: ${e.message}")
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) { Text("Eliminar") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDeleteConfirm = false; categoryToDelete = null }) { Text("Cancelar") }
-                }
-            )
-        }
+    if (creating) {
+        NameDialog(
+            title = "Nueva familia",
+            label = "Nombre (Curas, Niños…)",
+            confirmLabel = "Crear",
+            onConfirm = {
+                viewModel.addCustomCategoryQuick(it)
+                creating = false
+            },
+            onDismiss = { creating = false }
+        )
     }
-
-    // Diálogo renombrar familia
-    if (showRenameDialog) {
-        categoryToRename?.let { category ->
-            AlertDialog(
-                onDismissRequest = { showRenameDialog = false; categoryToRename = null },
-                title = { Text("Renombrar familia") },
-                text = {
-                    OutlinedTextField(
-                        value = renameValue,
-                        onValueChange = { renameValue = it },
-                        label = { Text("Nuevo nombre") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val id = category.id
-                            val name = renameValue.trim()
-                            if (name.isNotBlank()) {
-                                viewModel.viewModelScope.launch {
-                                    try {
-                                        viewModel.renameCustomCategory(id, name)
-                                        showRenameDialog = false
-                                        categoryToRename = null
-                                    } catch (e: Exception) {
-                                        viewModel.showToast("Error al renombrar familia: ${e.message}")
-                                    }
-                                }
-                            }
-                        }
-                    ) { Text("Renombrar") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showRenameDialog = false; categoryToRename = null }) { Text("Cancelar") }
-                }
-            )
-        }
+    custom.firstOrNull { it.id == renamingId }?.let { family ->
+        NameDialog(
+            title = "Cambiar nombre",
+            label = "Nombre de la familia",
+            confirmLabel = "Guardar",
+            initial = family.displayName,
+            onConfirm = { name ->
+                scope.launch { viewModel.renameCustomCategory(family.id, name) }
+                renamingId = null
+            },
+            onDismiss = { renamingId = null }
+        )
+    }
+    custom.firstOrNull { it.id == deletingId }?.let { family ->
+        ConfirmDeleteDialog(
+            title = "Eliminar familia",
+            text = "¿Eliminar «${family.displayName}»? Sus productos no se borran: pasan a Medicamentos.",
+            onConfirm = {
+                scope.launch { viewModel.deleteCustomCategory(family.id) }
+                deletingId = null
+            },
+            onDismiss = { deletingId = null }
+        )
     }
 }
 
-private fun saveBackupFolder(context: Context, uri: Uri) {
-    try {
-        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        context.contentResolver.takePersistableUriPermission(uri, flags)
-        val prefs = context.getSharedPreferences("mibotiquin_prefs", Context.MODE_PRIVATE)
-        prefs.edit()
-            .putString("backup_folder_uri", uri.toString())
-            .putString(
-                "backup_folder_display_name",
-                com.mibotiquin.presentation.ui.components.getDisplayName(context.contentResolver, uri)
+@Composable
+private fun Reminders(viewModel: HomeViewModel) {
+    val context = LocalContext.current
+    val day by viewModel.notifDayOfMonth.collectAsStateWithLifecycle()
+    val hour by viewModel.notifHour.collectAsStateWithLifecycle()
+    var allowed by remember {
+        mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
+    }
+    val settingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { allowed = NotificationManagerCompat.from(context).areNotificationsEnabled() }
+
+    if (!allowed) {
+        NoteCard(
+            text = "Las notificaciones están desactivadas en el móvil: no te llegará ningún aviso.",
+            warning = true,
+            actionLabel = "Activar notificaciones",
+            onAction = {
+                settingsLauncher.launch(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                )
+            }
+        )
+    }
+    BodyText("Te recordamos cada mes lo que está caducado o a punto. Si algo empeora, te avisamos sin esperar a ese día.")
+    ReminderPicker(
+        day = day,
+        hour = hour,
+        onDay = viewModel::setNotifDayOfMonth,
+        onHour = viewModel::setNotifHour
+    )
+}
+
+@Composable
+private fun Share(viewModel: HomeViewModel, onImport: () -> Unit, onOpen: (SettingsSection) -> Unit) {
+    val name = viewModel.activeCabinet.collectAsStateWithLifecycle().value?.name ?: "tu botiquín"
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> uri?.let(viewModel::shareCabinet) }
+
+    Group("De móvil a móvil") {
+        GroupRow(
+            title = SettingsSection.SEND.title,
+            subtitle = "Los dos en la misma WiFi",
+            icon = Icons.AutoMirrored.Filled.Send,
+            onClick = { onOpen(SettingsSection.SEND) }
+        )
+        GroupRow(
+            title = SettingsSection.RECEIVE.title,
+            subtitle = "Ábrelo aquí antes de enviar desde el otro",
+            icon = Icons.Filled.Download,
+            onClick = { onOpen(SettingsSection.RECEIVE) }
+        )
+    }
+    Group("Con quien está lejos") {
+        GroupRow(
+            title = "Compartir «$name»",
+            subtitle = "Por WhatsApp, correo, Drive…",
+            icon = Icons.Filled.Share,
+            onClick = viewModel::shareCabinetDirect
+        )
+        GroupRow(
+            title = "Guardar «$name» en un fichero",
+            icon = Icons.Filled.Upload,
+            onClick = { exportLauncher.launch("botiquin.json") }
+        )
+        GroupRow(
+            title = "Abrir un botiquín recibido",
+            subtitle = "Elige el fichero que te han pasado",
+            icon = Icons.Filled.FolderOpen,
+            onClick = onImport
+        )
+    }
+}
+
+@Composable
+private fun Send(viewModel: HomeViewModel, transferViewModel: LocalTransferViewModel) {
+    val activeCabinet by viewModel.activeCabinet.collectAsStateWithLifecycle()
+    val devices by transferViewModel.devices.collectAsStateWithLifecycle()
+    val searching by transferViewModel.searching.collectAsStateWithLifecycle()
+    val sending by transferViewModel.sending.collectAsStateWithLifecycle()
+    var what by rememberSaveable { mutableStateOf(TransferWhat.CABINET) }
+
+    DisposableEffect(Unit) {
+        transferViewModel.startDiscovery()
+        onDispose { transferViewModel.stopDiscovery() }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("¿Qué envías?", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillChip(
+                label = activeCabinet?.name ?: "Este botiquín",
+                selected = what == TransferWhat.CABINET,
+                onClick = { what = TransferWhat.CABINET },
+                modifier = Modifier.weight(1f, fill = false)
             )
-            .apply()
-        android.widget.Toast.makeText(context, "Carpeta de backups actualizada", android.widget.Toast.LENGTH_SHORT).show()
-    } catch (e: Exception) {
-        android.widget.Toast.makeText(context, "Error al guardar carpeta", android.widget.Toast.LENGTH_SHORT).show()
+            PillChip(
+                label = "Todos",
+                selected = what == TransferWhat.BACKUP,
+                onClick = { what = TransferWhat.BACKUP }
+            )
+        }
+    }
+    Group("¿A qué móvil?") {
+        if (sending) {
+            WaitingRow("Enviando…")
+        } else {
+            devices.forEach { device ->
+                GroupRow(
+                    title = device.name,
+                    icon = Icons.Filled.Smartphone,
+                    onClick = { transferViewModel.sendTo(device, what, activeCabinet?.id) }
+                )
+            }
+            if (searching) {
+                WaitingRow(if (devices.isEmpty()) "Buscando móviles…" else "Buscando más…")
+            } else {
+                GroupRow(title = "Buscar otra vez", onClick = transferViewModel::startDiscovery)
+            }
+        }
+    }
+    NoteCard("En el otro móvil abre Ajustes, Compartir, «${SettingsSection.RECEIVE.title}». $SAME_NETWORK")
+}
+
+@Composable
+private fun Receive(transferViewModel: LocalTransferViewModel) {
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        transferViewModel.startReceiving()
+        // Si la pantalla se apaga, el envío se corta
+        view.keepScreenOn = true
+        onDispose {
+            view.keepScreenOn = false
+            transferViewModel.stopReceiving()
+        }
+    }
+    Group { WaitingRow("Esperando al otro móvil…") }
+    NoteCard("En el otro móvil abre Ajustes, Compartir, «${SettingsSection.SEND.title}» y elige este. $SAME_NETWORK")
+}
+
+private const val SAME_NETWORK =
+    "Los dos tienen que estar en la misma WiFi; si no hay, activa el punto de acceso en uno y conecta el otro a él."
+
+@Composable
+private fun WaitingRow(text: String) {
+    GroupRow(
+        title = text,
+        trailing = { CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(24.dp)) }
+    )
+}
+
+@Composable
+private fun Backups(viewModel: HomeViewModel, onRestore: () -> Unit) {
+    val folder by viewModel.backupFolder.collectAsStateWithLifecycle()
+    val folderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> uri?.let(viewModel::setBackupFolder) }
+    val saveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> uri?.let(viewModel::exportBackup) }
+
+    BodyText("Guardan todos tus botiquines. Sirven para recuperarlos o para pasarlos a un móvil nuevo.")
+    if (folder == null) {
+        NoteCard(
+            text = "Sin carpeta no se hacen copias automáticas y la app no puede actualizarse.",
+            warning = true
+        )
+    }
+    Group("Automáticas") {
+        GroupRow(
+            title = if (folder == null) "Elegir carpeta" else "Carpeta «$folder»",
+            subtitle = if (folder == null) "Donde se guardarán" else "Cada semana y antes de actualizar. Toca para cambiarla",
+            icon = Icons.Filled.FolderOpen,
+            onClick = { folderLauncher.launch(null) }
+        )
+    }
+    Group("A mano") {
+        GroupRow(
+            title = "Guardar una copia ahora",
+            icon = Icons.Filled.Upload,
+            onClick = { saveLauncher.launch("mibotiquin_backup.json") }
+        )
+        GroupRow(
+            title = "Restaurar una copia",
+            subtitle = "Elige el fichero guardado",
+            icon = Icons.Filled.Restore,
+            onClick = onRestore
+        )
+    }
+}
+
+@Composable
+private fun Help() {
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        HelpItem(
+            "Añadir productos",
+            "Toca «Añadir» y escanea el código de barras: la app busca el nombre. Después lee la caducidad del código cuadrado, o eliges el mes a mano."
+        )
+        HelpItem(
+            "Colores",
+            "Rojo es caducado. Ámbar, que caduca en tres meses o menos. Gris, que no hay prisa."
+        )
+        HelpItem(
+            "Reponer",
+            "Cuando un producto llega a cero queda como agotado. Al comprar otro, toca «Reponer» y elige la caducidad de la caja nueva."
+        )
+        HelpItem(
+            "Avisos",
+            "Llegan el día y la hora que elijas, y siempre que algo empeore. «Silenciar aviso» calla un producto hasta que empeore. Si no te llegan, excluye la app de la optimización de batería."
+        )
+        HelpItem(
+            "Accesos rápidos",
+            "Mantén pulsado el icono de la app para añadir un producto o ver lo que hay por revisar."
+        )
+        HelpItem(
+            "Compartir",
+            "En la misma WiFi, un móvil envía y el otro recibe. Para alguien que está lejos, comparte el botiquín por WhatsApp o correo."
+        )
+        HelpItem(
+            "Copias de seguridad",
+            "Con una carpeta elegida se guarda una copia cada semana y otra antes de cada actualización."
+        )
+    }
+}
+
+@Composable
+private fun HelpItem(title: String, text: String) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        BodyText(text)
     }
 }

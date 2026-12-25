@@ -1,25 +1,26 @@
 package com.mibotiquin.presentation.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mibotiquin.data.api.GitHubRelease
-import com.mibotiquin.ui.UpdateState
+
+/** Novedades legibles: solo las líneas para el usuario, sin título ni firmas del commit */
+internal fun releaseNotes(body: String?): String = body.orEmpty().lines()
+    .map { it.trim() }
+    .filter { it.startsWith("- ") }
+    .joinToString("\n") { "• " + it.removePrefix("- ") }
 
 @Composable
 fun UpdateAvailableDialog(
@@ -27,99 +28,89 @@ fun UpdateAvailableDialog(
     onUpdate: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val notes = releaseNotes(release.body)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nueva versión disponible") },
+        title = { Text("Versión ${release.tagName.removePrefix("v")} disponible") },
         text = {
-            Column(Modifier.fillMaxWidth()) {
-                Text("Versión ${release.tagName} disponible.")
-                release.body?.let { body ->
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (notes.isNotEmpty()) {
                     Text(
-                        text = body.take(500),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = notes,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
                     )
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
                 }
-                Text("Se creará un backup de tus datos antes de actualizar. ¿Actualizar ahora?")
+                Text(
+                    "Antes de instalar se guarda una copia de tus datos.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         },
-        confirmButton = {
-            TextButton(onClick = onUpdate) { Text("Actualizar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Ahora no") }
-        }
+        confirmButton = { Button(onClick = onUpdate) { Text("Actualizar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Ahora no") } }
     )
 }
 
 @Composable
 fun UpdateDownloadingDialog(
     progress: Int,
-    preparing: Boolean = false,   // true = creando backup (sin barra de progreso)
-    onCancel: (() -> Unit)? = null
+    preparing: Boolean = false,   // true = guardando la copia (aún sin porcentaje)
+    onCancel: () -> Unit
 ) {
     AlertDialog(
-        onDismissRequest = { onCancel?.invoke() },
-        title = {
-            Text(
-                if (preparing) "Creando backup de seguridad…"
-                else "Descargando actualización…"
-            )
-        },
+        // Sin cierre al tocar fuera: cancelaría la descarga sin querer
+        onDismissRequest = {},
+        title = { Text(if (preparing) "Guardando una copia…" else "Descargando…") },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (!preparing) {
-                    CircularProgressIndicator(
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (preparing) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(
                         progress = { progress / 100f },
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Text("$progress%", style = MaterialTheme.typography.titleMedium)
+                    Text("$progress %", style = MaterialTheme.typography.titleMedium)
                 }
             }
         },
-        confirmButton = {
-            if (onCancel != null) {
-                TextButton(onClick = onCancel) { Text("Cancelar") }
-            }
-        }
+        confirmButton = { TextButton(onClick = onCancel) { Text("Cancelar") } }
     )
 }
 
 @Composable
-fun UpdateReadyDialog(
-    onInstall: () -> Unit,
-    onDismiss: () -> Unit
-) {
+fun UpdateReadyDialog(onInstall: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Actualización lista") },
-        text = { Text("Se instalará la nueva versión ahora.") },
+        title = { Text("Lista para instalar") },
+        text = {
+            Text(
+                "Android te pedirá confirmación. Tus datos se conservan.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+        },
+        confirmButton = { Button(onClick = onInstall) { Text("Instalar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Ahora no") } }
+    )
+}
+
+/** [onChooseFolder] no nulo = el fallo se arregla eligiendo la carpeta de copias */
+@Composable
+fun UpdateErrorDialog(message: String, onChooseFolder: (() -> Unit)?, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (onChooseFolder != null) "Falta la carpeta de copias" else "No se pudo actualizar") },
+        text = { Text(message, style = MaterialTheme.typography.bodyLarge) },
         confirmButton = {
-            Button(onClick = onInstall) { Text("Instalar") }
+            if (onChooseFolder != null) Button(onClick = onChooseFolder) { Text("Elegir carpeta") }
+            else TextButton(onClick = onDismiss) { Text("Cerrar") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
-        }
-    )
-}
-
-@Composable
-fun UpdateErrorDialog(
-    message: String,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Error") },
-        text = { Text(message) },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("OK") }
+            if (onChooseFolder != null) TextButton(onClick = onDismiss) { Text("Ahora no") }
         }
     )
 }

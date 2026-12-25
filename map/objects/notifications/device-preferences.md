@@ -14,7 +14,7 @@ entity: app/src/main/java/com/mibotiquin/di/PreferencesManager.kt
 
 ## Why this shape
 
-Active cabinet and UI/notification settings are single values or keyed strings, not relational rows; keeping them out of Room avoids schema migrations for settings. SAF folder permission is persisted and re-validated on grant (`PreferencesManager.kt:91-105`). Per-product alert state is packed as `status|timestamp|silenced` under `notif_state_<productId>` (`:67-89`), which ties preference keys to product ids.
+Active cabinet and UI/notification settings are single values or keyed strings, not relational rows; keeping them out of Room avoids schema migrations for settings. SAF folder permission is persisted and re-validated on grant (`PreferencesManager.kt:120-134`). Per-product alert state is packed as `status|timestamp|silenced` under `notif_state_<productId>` (`:67-89`), which ties preference keys to product ids.
 
 ## Shape
 
@@ -23,7 +23,7 @@ Active cabinet and UI/notification settings are single values or keyed strings, 
 - `NotifState(status, timestamp, silenced)` get/set/clear by product id (`:67-89`).
 - Leftover key `KEY_NOTIF_COOLDOWN_DAYS` (`:113`) has no readers.
 
-Citations: `app/src/main/java/com/mibotiquin/di/PreferencesManager.kt:7`, `:54`, `:70`
+Citations: `app/src/main/java/com/mibotiquin/di/PreferencesManager.kt:13`, `:78`, `:94`
 
 ## Connected to
 
