@@ -26,32 +26,34 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,12 +74,15 @@ import com.mibotiquin.domain.model.ExpiryStatus
 import com.mibotiquin.domain.model.ProductUiModel
 import com.mibotiquin.presentation.ui.components.AddProductSheet
 import com.mibotiquin.presentation.ui.components.BodyText
+import com.mibotiquin.presentation.ui.components.Group
+import com.mibotiquin.presentation.ui.components.GroupRow
 import com.mibotiquin.presentation.ui.components.IconTile
 import com.mibotiquin.presentation.ui.components.MonthYearPickerDialog
 import com.mibotiquin.presentation.ui.components.PillChip
 import com.mibotiquin.presentation.ui.components.PrimaryButton
 import com.mibotiquin.presentation.ui.components.ProductCard
 import com.mibotiquin.presentation.ui.components.SearchBar
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -354,40 +360,84 @@ private fun CabinetHeader(
             )
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            cabinets.forEach { cabinet ->
-                DropdownMenuItem(
-                    text = { Text(cabinet.name, style = MaterialTheme.typography.titleMedium) },
-                    trailingIcon = {
-                        if (cabinet.id == activeCabinet?.id) {
-                            Icon(
-                                Icons.Filled.Check,
-                                contentDescription = "En uso",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    },
-                    onClick = {
-                        expanded = false
-                        onSelect(cabinet.id)
-                    }
+    }
+
+    if (expanded) {
+        CabinetSheet(
+            cabinets = cabinets,
+            activeCabinet = activeCabinet,
+            onSelect = onSelect,
+            onCreate = onCreate,
+            onManage = onManage,
+            onDismiss = { expanded = false }
+        )
+    }
+}
+
+/** Panel para cambiar de botiquín, crear otro o ir a gestionarlos */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CabinetSheet(
+    cabinets: List<Cabinet>,
+    activeCabinet: Cabinet?,
+    onSelect: (String) -> Unit,
+    onCreate: () -> Unit,
+    onManage: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    // Se cierra con su animación y después actúa
+    val closeAnd: (() -> Unit) -> Unit = { action ->
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            onDismiss()
+            action()
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                "Tus botiquines",
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics { heading() }
+            )
+            Group {
+                cabinets.forEach { cabinet ->
+                    val active = cabinet.id == activeCabinet?.id
+                    GroupRow(
+                        title = cabinet.name,
+                        subtitle = if (active) "En uso" else null,
+                        rowModifier = Modifier.selectable(
+                            selected = active,
+                            role = Role.RadioButton,
+                            onClick = { closeAnd { onSelect(cabinet.id) } }
+                        ),
+                        leading = { RadioButton(selected = active, onClick = null) }
+                    )
+                }
+            }
+            Group {
+                GroupRow(
+                    title = "Nuevo botiquín",
+                    icon = Icons.Filled.Add,
+                    onClick = { closeAnd(onCreate) },
+                    trailing = {}
+                )
+                GroupRow(
+                    title = "Gestionar botiquines",
+                    icon = Icons.Filled.Settings,
+                    onClick = { closeAnd(onManage) }
                 )
             }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("Nuevo botiquín") },
-                onClick = {
-                    expanded = false
-                    onCreate()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("Gestionar botiquines") },
-                onClick = {
-                    expanded = false
-                    onManage()
-                }
-            )
         }
     }
 }
