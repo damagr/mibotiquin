@@ -4,31 +4,29 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -47,8 +45,6 @@ import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,10 +69,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mibotiquin.BuildConfig
 import com.mibotiquin.data.transfer.LocalTransfer
 import com.mibotiquin.domain.model.Category
@@ -168,9 +163,6 @@ fun SettingsScreen(
         }
     }
 
-    // Status bar height fijo (24dp estándar Android) en lugar de detección automática
-    val statusBarPadding = 24.dp
-
     // Navegación interna de Ajustes (menú ↔ sub-pantallas) sin tocar el NavHost
     var section by rememberSaveable { mutableStateOf<String?>(null) }
     var showHelpDialog by rememberSaveable { mutableStateOf(false) }
@@ -183,7 +175,8 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = statusBarPadding, start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        .statusBarsPadding()
+                        .padding(start = 8.dp, end = 16.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { if (section == null) onBack() else section = null }) {
@@ -521,7 +514,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    Box(modifier = Modifier.height(32.dp))
+                    Box(modifier = Modifier.navigationBarsPadding().height(32.dp))
                 }
             }
         }
@@ -534,7 +527,6 @@ fun SettingsScreen(
         var dayText by remember { mutableStateOf(notifDayOfMonth.toString()) }
         AlertDialog(
             onDismissRequest = { showCooldownDialog = false },
-            shape = RoundedCornerShape(0.dp),
             title = { Text("Día del aviso") },
             text = {
                 OutlinedTextField(
@@ -566,7 +558,6 @@ fun SettingsScreen(
         var hour by remember { mutableStateOf(notifHour) }
         AlertDialog(
             onDismissRequest = { showHourDialog = false },
-            shape = RoundedCornerShape(0.dp),
             title = { Text("Hora del aviso") },
             text = {
                 Row(
@@ -599,7 +590,6 @@ fun SettingsScreen(
     if (showHelpDialog) {
         AlertDialog(
             onDismissRequest = { showHelpDialog = false },
-            shape = RoundedCornerShape(0.dp),
             title = { Text("¿Cómo funciona?") },
             text = {
                 Column(
@@ -610,7 +600,7 @@ fun SettingsScreen(
                 ) {
                     Text("📷 Añadir productos", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Toca el botón + y escanea el código de barras: la app busca el nombre. Después lee la caducidad del DataMatrix o la pones a mano con el calendario.",
+                        "Toca «Añadir» y escanea el código de barras: la app busca el nombre. Después lee la caducidad del DataMatrix o la pones a mano con el calendario.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text("🏷 Familias", style = MaterialTheme.typography.titleSmall)
@@ -620,7 +610,7 @@ fun SettingsScreen(
                     )
                     Text("🔔 Avisos de caducidad", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Te avisamos antes de que caduquen, el día del mes y a la hora que elijas. Avisa siempre que un producto empeore; «Mantener» silencia hasta que empeore. Si no llegan avisos, excluye la app de la optimización de batería.",
+                        "Te avisamos antes de que caduquen, el día del mes y a la hora que elijas. Avisa siempre que un producto empeore; «Silenciar aviso» lo calla hasta que empeore. Si no llegan avisos, excluye la app de la optimización de batería.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text("📤 Compartir y transferir", style = MaterialTheme.typography.titleSmall)
@@ -653,7 +643,6 @@ fun SettingsScreen(
                 showSendDialog = false
                 transferViewModel.stopDiscovery()
             },
-            shape = RoundedCornerShape(0.dp),
             title = { Text("Enviar a otro dispositivo") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -747,7 +736,6 @@ fun SettingsScreen(
                 showReceiveDialog = false
                 transferViewModel.stopReceiving()
             },
-            shape = RoundedCornerShape(0.dp),
             title = { Text("Recibir de otro dispositivo") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -904,7 +892,6 @@ private fun CategoryManagementSection(viewModel: HomeViewModel) {
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            shape = RoundedCornerShape(0.dp),
             title = { Text("Nueva familia") },
             text = {
                 OutlinedTextField(
@@ -944,7 +931,6 @@ private fun CategoryManagementSection(viewModel: HomeViewModel) {
         categoryToDelete?.let { category ->
             AlertDialog(
                 onDismissRequest = { showDeleteConfirm = false; categoryToDelete = null },
-                shape = RoundedCornerShape(0.dp),
                 title = { Text("Eliminar familia") },
                 text = { Text("¿Eliminar la familia \"${category.displayName}\"? Los productos de esta familia pasarán a \"Medicamentos\".") },
                 confirmButton = {
@@ -978,7 +964,6 @@ private fun CategoryManagementSection(viewModel: HomeViewModel) {
         categoryToRename?.let { category ->
             AlertDialog(
                 onDismissRequest = { showRenameDialog = false; categoryToRename = null },
-                shape = RoundedCornerShape(0.dp),
                 title = { Text("Renombrar familia") },
                 text = {
                     OutlinedTextField(

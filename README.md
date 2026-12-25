@@ -26,7 +26,7 @@ Mi Botiquín lleva la cuenta de todo lo que tienes en casa: medicinas, vendas, t
 
 ### Añadir un producto
 
-Toca el botón **➕** de la parte superior.
+Toca el botón **Añadir**, abajo a la derecha.
 
 **Con la cámara** (lo normal):
 1. Apunta al código de barras de la caja → la app busca el nombre.
@@ -34,21 +34,21 @@ Toca el botón **➕** de la parte superior.
 3. Revisa: nombre, familia, cantidad y caducidad → **Guardar**. ¿Tienes más cajas? → **Guardar y añadir otro**.
 
 **Sin cámara** (o a mano):
-1. Toca **➕** → elige **"Introducir CN"** (el código de 6 dígitos de la caja) o **"Introducir medicamento a mano"** (para artículos sin código, como vendas).
-2. Rellena nombre, familia y caducidad (o marca "No perecedero") → **Guardar**.
+1. Toca **Añadir** → elige **"Introducir CN"** (el código de 6 dígitos de la caja) o **"Introducir medicamento a mano"** (para artículos sin código, como vendas).
+2. Rellena nombre, familia y caducidad (o marca "No caduca") → **Guardar**.
 
-> 💡 Dentro del formulario puedes crear una familia nueva al instante con el chip **+ Nueva**.
+> 💡 Dentro del formulario puedes crear una familia nueva al instante con **Nueva**.
 
 ### Consumir o reponer
 
-- Los botones **−** y **+** en cada tarjeta: **−** descuenta lo que usas, **+** suma lo que compras.
-- Al llegar a cero, la tarjeta marca **Agotado** y el producto entra en la lista de la compra.
-- Para cambiar otra cosa (nombre, familia, fecha), toca la tarjeta → **Guardar cambios**.
+- Los botones **−** y **+** de cada producto: **−** descuenta lo que usas, **+** suma lo que compras.
+- Al llegar a cero, el producto queda como **agotado** (filtro **Agotados** = lista de la compra). Cuando compres otro, toca **Reponer** e indica la caducidad de la caja nueva.
+- Para cambiar otra cosa (nombre, familia, fecha), toca el producto → **Guardar cambios**.
 
 ### Productos por caducar
 
-El botón **⚠** junto al buscador abre la lista de todo lo que caduca o está caducado (de todos tus botiquines):
-- Marca con los **checks** los que quieras y usa **Mantener** (silencia los avisos) o **Eliminar**.
+El aviso de la parte superior de Inicio abre **Por revisar**, con todo lo que caduca o está caducado (de todos tus botiquines):
+- Marca con los **checks** los que quieras y usa **Silenciar aviso** o **Eliminar**.
 - También se abre tocando la notificación de la app.
 
 ### Compartir
@@ -59,9 +59,9 @@ El botón **⚠** junto al buscador abre la lista de todo lo que caduca o está 
 
 ### Los avisos
 
-- **Gris**: sin prisa. **Ámbar**: caduca pronto (este mes o el próximo). **Rojo**: caducado o agotado.
+- **Gris**: en fecha, sin caducidad o agotado. **Ámbar**: caduca en 3 meses o menos. **Rojo**: caducado.
 - Cada producto avisa cuando **empeora** (siempre) y como **recordatorio** el día del mes que elijas.
-- **Mantener** silencia un producto hasta que su situación empeore.
+- **Silenciar aviso** calla un producto hasta que su situación empeore.
 - Si no te llegan avisos, excluye la app de la optimización de batería de tu móvil.
 
 ### Ajustes (⚙)

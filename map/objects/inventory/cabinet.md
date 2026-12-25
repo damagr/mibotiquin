@@ -33,7 +33,7 @@ Citations: `app/src/main/java/com/mibotiquin/domain/model/Cabinet.kt:3`, `app/sr
 
 ## If you change this
 
-- **Hits:** export/import merge in [backup format](../transfer/backup-format.md) and `TransferMergeLogicTest`; `HomeViewModel` cabinet CRUD (`HomeViewModel.kt:293-336`); `CabinetDialogs`.
+- **Hits:** export/import merge in [backup format](../transfer/backup-format.md) and `TransferMergeLogicTest`; `HomeViewModel` cabinet CRUD (`HomeViewModel.kt:303-346`); `CabinetDialogs`.
 - **Does not hit:** [Category](category.md) rename logic; expiry computation.
 
 ## Surfaces

@@ -27,7 +27,7 @@ class ProductActionReceiver : BroadcastReceiver() {
                         ExpiryNotificationHelper.cancelProduct(context, productId)
                     }
                     ExpiryNotificationHelper.ACTION_KEEP_PRODUCT -> {
-                        // "Mantener" → silencia hasta el próximo empeoramiento de estado
+                        // "Silenciar aviso" → silencia hasta el próximo empeoramiento de estado
                         val status = intent.getStringExtra("extra_status") ?: return@launch
                         container.preferences.setNotifState(
                             productId, status, System.currentTimeMillis(), silenced = true

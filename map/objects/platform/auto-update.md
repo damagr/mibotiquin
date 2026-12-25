@@ -14,17 +14,17 @@ entity: app/src/main/java/com/mibotiquin/data/update/UpdateChecker.kt
 
 ## Why this shape
 
-The app is distributed as a GitHub Release APK, so self-update reads `GitHubApi.getLatestRelease()` (`GitHubApi.kt:7-21`) and parses dotted versions (`UpdateChecker.kt:71-83`). Download requires a configured SAF backup folder and active cabinet; active cabinet is backed up with `exportCabinetToFolder` before download (`HomeViewModel.kt:573-621`). Installation goes through FileProvider + `ACTION_VIEW` and may require "install unknown apps" permission opened from the update dialog (`HomeViewModel.kt:631-639`, `AppNavHost.kt:224-270`).
+The app is distributed as a GitHub Release APK, so self-update reads `GitHubApi.getLatestRelease()` (`GitHubApi.kt:7-21`) and parses dotted versions (`UpdateChecker.kt:71-83`). Download requires a configured SAF backup folder and active cabinet; active cabinet is backed up with `exportCabinetToFolder` before download (`HomeViewModel.kt:594-642`). Installation goes through FileProvider + `ACTION_VIEW` and may require "install unknown apps" permission opened from the update dialog (`HomeViewModel.kt:652-660`, `AppNavHost.kt:224-270`).
 
 ## Shape
 
 - `UpdateState`: Checking, UpToDate, Available, Preparing, Downloading(progress), ReadyToInstall(file), Error (`ui/UpdateState.kt:6-14`).
-- Auto-check runs silently on `HomeViewModel.init`; manual check from Settings (`HomeViewModel.kt:113-114`, `:549-571`).
-- `StartUpdate` errors: no active cabinet, no backup folder, backup failed, no APK asset (`HomeViewModel.kt:578-606`).
+- Auto-check runs silently on `HomeViewModel.init`; manual check from Settings (`HomeViewModel.kt:113-114`, `:570-592`).
+- `StartUpdate` errors: no active cabinet, no backup folder, backup failed, no APK asset (`HomeViewModel.kt:599-627`).
 - `UpdateDialogs.kt` renders Available/Preparing/Downloading/Ready/Error; install-permission launcher lives in `AppNavHost.kt:225-232`.
 - Release side: `app/build.gradle.kts` `versionName` bump → `.github/workflows/release.yml` creates tag + release with APK asset.
 
-Citations: `app/src/main/java/com/mibotiquin/data/update/UpdateChecker.kt:13`, `app/src/main/java/com/mibotiquin/presentation/ui/screen/home/HomeViewModel.kt:549`, `app/build.gradle.kts:31`
+Citations: `app/src/main/java/com/mibotiquin/data/update/UpdateChecker.kt:13`, `app/src/main/java/com/mibotiquin/presentation/ui/screen/home/HomeViewModel.kt:570`, `app/build.gradle.kts:31`
 
 ## Connected to
 

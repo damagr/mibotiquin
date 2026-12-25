@@ -34,7 +34,7 @@ Citations: `app/src/main/java/com/mibotiquin/domain/model/Category.kt:3`, `app/s
 
 ## If you change this
 
-- **Hits:** product rename/delete merge path, backup import/export category resolution, `AddProductSheet` family chips, `HomeViewModel` category wrappers (`HomeViewModel.kt:454-489`).
+- **Hits:** product rename/delete merge path, backup import/export category resolution, `AddProductSheet` family chips, `HomeViewModel` category wrappers (`HomeViewModel.kt:464-499`).
 - **Does not hit:** cabinet CRUD; expiry rules.
 
 ## Surfaces

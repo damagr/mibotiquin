@@ -23,16 +23,16 @@ Input is all products (all cabinets), current status, and preferences (`notifDay
 
 ## Why this shape
 
-Status changes always notify and reset silence, while unchanged products wait for the monthly anchor; "Mantener" silences until next worsening (`ExpiryCheckWorker.kt:63-100`). The work is also triggered immediately after imports (`HomeViewModel.kt:410-420`, `LocalTransfer.kt:80-85`).
+Status changes always notify and reset silence, while unchanged products wait for the monthly anchor; "Silenciar aviso" silences until next worsening (`ExpiryCheckWorker.kt:63-100`). The work is also triggered immediately after imports (`HomeViewModel.kt:420-430`, `LocalTransfer.kt:80-85`).
 
 ## Steps
 
-1. Scheduling: `Application.onCreate` enqueues daily `ExpiryCheckWorker` with initial delay to next `notifHour:00` (`MiBotiquinApplication.kt:31-74`); changing the hour replaces it (`HomeViewModel.kt:506-511`).
+1. Scheduling: `Application.onCreate` enqueues daily `ExpiryCheckWorker` with initial delay to next `notifHour:00` (`MiBotiquinApplication.kt:31-74`); changing the hour replaces it (`HomeViewModel.kt:516-521`).
 2. Worker loads all products (`getAllProducts().first()`), filters SOON/CRITICAL/EXPIRED, loads cabinet names (`ExpiryCheckWorker.kt:42-57`).
 3. Per product, compare stored `NotifState` status/timestamp/silenced against rules (`ExpiryCheckWorker.kt:58-78`).
-4. One product → individual notification with Eliminar/Mantener actions; multiple → summary inbox style (`ExpiryCheckWorker.kt:80-88`, `ExpiryNotificationHelper.kt:37-150`).
+4. One product → individual notification with Eliminar/Silenciar aviso actions; multiple → summary inbox style (`ExpiryCheckWorker.kt:80-88`, `ExpiryNotificationHelper.kt:38-151`).
 5. Persist new state for notified products; silence is preserved only when status is unchanged (`ExpiryCheckWorker.kt:90-100`).
-6. Action buttons: Eliminar deletes product/state/notification; Mantener sets silenced and cancels notification (`ProductActionReceiver.kt:22-37`).
+6. Action buttons: Eliminar deletes product/state/notification; Silenciar aviso sets silenced and cancels notification (`ProductActionReceiver.kt:22-37`).
 
 ## If you change this
 

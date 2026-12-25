@@ -31,7 +31,7 @@ Citations: `app/src/main/java/com/mibotiquin/data/scan/Gs1Parser.kt:13`, `app/sr
 - **owns:** scan parsing and online medicine metadata.
 - **owned-by:** `DiContainer.cimaApi` / `viewModelFactory` (`MiBotiquinApplication.kt:118-149`).
 - **joins:** [screens](../ui/screens.md) Scanner/Home; `ScanParsingTest`.
-- **looks-like-but-is-not:** `HomeViewModel.lookupBarcode` (`HomeViewModel.kt:285-289`) only opens the product sheet, it does not query CIMA.
+- **looks-like-but-is-not:** `HomeViewModel.lookupBarcode` (`HomeViewModel.kt:295-299`) only opens the product sheet, it does not query CIMA.
 
 ## If you change this
 

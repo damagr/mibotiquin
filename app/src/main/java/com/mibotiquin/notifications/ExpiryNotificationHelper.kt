@@ -50,8 +50,8 @@ object ExpiryNotificationHelper {
 
         val content = when (status) {
             ExpiryStatus.SOON -> "Caduca ${product.formattedExpiryMonth} (${product.formattedMonthsUntilExpiry})"
-            ExpiryStatus.CRITICAL -> "Caduca ${product.formattedExpiryMonth}. ¿Mantener o eliminar?"
-            ExpiryStatus.EXPIRED -> "Caducó ${product.formattedExpiryMonth}. ¿Mantener o eliminar?"
+            ExpiryStatus.CRITICAL -> "Caduca ${product.formattedExpiryMonth}. ¿Silenciar o eliminar?"
+            ExpiryStatus.EXPIRED -> "Caducó ${product.formattedExpiryMonth}. ¿Silenciar o eliminar?"
             else -> ""
         }
 
@@ -76,7 +76,7 @@ object ExpiryNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // "Mantener" solo silencia (no abre la app)
+        // "Silenciar aviso" solo silencia (no abre la app)
         val keepIntent = PendingIntent.getBroadcast(
             context,
             product.product.id.hashCode() + 2,
@@ -99,7 +99,7 @@ object ExpiryNotificationHelper {
             .setContentIntent(openAppIntent)
             .setAutoCancel(true)
             .addAction(0, "Eliminar", deleteIntent)
-            .addAction(0, "Mantener", keepIntent)
+            .addAction(0, "Silenciar aviso", keepIntent)
             .build()
 
         try {

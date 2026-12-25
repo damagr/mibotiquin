@@ -30,7 +30,7 @@ Citations: `app/src/main/java/com/mibotiquin/data/transfer/CabinetTransferManage
 
 - **owns:** [backup-and-transfer](../../processes/backup-and-transfer.md) payload shape; feeds `LocalTransfer` and file share/import.
 - **owned-by:** `DiContainer.transferManager` (`MiBotiquinApplication.kt:95`).
-- **joins:** [Product](../inventory/product.md) fields; [Category](../inventory/category.md) recreation; [expiry alerts](../notifications/expiry-alerts.md) immediate recheck after a successful import (`HomeViewModel.kt:410-441`, `LocalTransfer.kt:80-85`).
+- **joins:** [Product](../inventory/product.md) fields; [Category](../inventory/category.md) recreation; [expiry alerts](../notifications/expiry-alerts.md) immediate recheck after a successful import (`HomeViewModel.kt:420-451`, `LocalTransfer.kt:80-85`).
 - **looks-like-but-is-not:** Room schema (no id/timestamps in `TransferProduct`; expiryDate is raw millis).
 
 ## If you change this

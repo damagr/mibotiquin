@@ -28,7 +28,6 @@ fun UpdateAvailableDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
-        shape = androidx.compose.ui.graphics.RectangleShape,
         onDismissRequest = onDismiss,
         title = { Text("Nueva versión disponible") },
         text = {
@@ -62,7 +61,6 @@ fun UpdateDownloadingDialog(
     onCancel: (() -> Unit)? = null
 ) {
     AlertDialog(
-        shape = androidx.compose.ui.graphics.RectangleShape,
         onDismissRequest = { onCancel?.invoke() },
         title = {
             Text(
@@ -99,7 +97,6 @@ fun UpdateReadyDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
-        shape = androidx.compose.ui.graphics.RectangleShape,
         onDismissRequest = onDismiss,
         title = { Text("Actualización lista") },
         text = { Text("Se instalará la nueva versión ahora.") },
@@ -118,7 +115,6 @@ fun UpdateErrorDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
-        shape = androidx.compose.ui.graphics.RectangleShape,
         onDismissRequest = onDismiss,
         title = { Text("Error") },
         text = { Text(message) },

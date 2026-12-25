@@ -15,7 +15,7 @@ import java.util.Calendar
  * - Avisa SIEMPRE al EMPEORAR de estado (OK→SOON→CRITICAL→EXPIRED)
  * - Ancla de calendario: avisa el DÍA DEL MES configurado (a la hora elegida),
  *   si el último aviso fue en un mes anterior
- * - "Mantener" silencia hasta el próximo empeoramiento
+ * - "Silenciar aviso" silencia hasta el próximo empeoramiento
  * - 1 producto → notificación individual · ≥2 → resumen → pantalla de gestión
  */
 class ExpiryCheckWorker(

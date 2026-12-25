@@ -16,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import com.mibotiquin.domain.model.Cabinet
 
@@ -31,7 +30,6 @@ fun CreateCabinetDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isMandatory) onDismiss() },
-        shape = RectangleShape,
         title = {
             Text(
                 text = if (isMandatory) "Dale nombre a tu botiquín" else "Nuevo botiquín",
@@ -84,7 +82,6 @@ fun DeleteCabinetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RectangleShape,
         title = {
             Text(
                 text = "Eliminar \"${cabinet.name}\"",

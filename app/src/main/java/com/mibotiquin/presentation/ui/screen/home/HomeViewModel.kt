@@ -178,41 +178,38 @@ class HomeViewModel(
             if (cabinet == null) flowOf(emptyList()) else getProductsUseCase(cabinet.id)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    // Contadores por estado (chips)
-    val upcomingCount: StateFlow<Int> = cabinetProducts
-        .map { list ->
-            list.count {
-                it.expiryStatus == ExpiryStatus.SOON || it.expiryStatus == ExpiryStatus.CRITICAL
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
-
-    val expiredCount: StateFlow<Int> = cabinetProducts
-        .map { list -> list.count { it.expiryStatus == ExpiryStatus.EXPIRED } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
-
-    val emptyCount: StateFlow<Int> = cabinetProducts
-        .map { list -> list.count { it.expiryStatus == ExpiryStatus.EMPTY } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
-
     // Filtro activo (chip)
     private val _filter = MutableStateFlow(ProductFilter.ALL)
     val filter: StateFlow<ProductFilter> = _filter.asStateFlow()
-    fun setFilter(value: ProductFilter) { _filter.value = value }
+    fun setFilter(value: ProductFilter) {
+        _filter.value = value
+        _family.value = null
+    }
 
-    // Orden activo
-    private val _sort = MutableStateFlow(ProductSort.FAMILY)
-    val sort: StateFlow<ProductSort> = _sort.asStateFlow()
-    fun setSort(value: ProductSort) { _sort.value = value }
+    /** Familias con productos en el botiquín activo (chips) */
+    val families: StateFlow<List<Category>> = cabinetProducts
+        .map { list -> list.map { it.product.category }.distinct().sortedBy { it.order } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    // Familia elegida; se ignora si ya no tiene productos (o al cambiar de botiquín)
+    private val _family = MutableStateFlow<String?>(null)
+    val familyFilter: StateFlow<String?> =
+        combine(_family, families) { name, list -> name?.takeIf { n -> list.any { it.displayName == n } } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setFamilyFilter(name: String) {
+        _filter.value = ProductFilter.ALL
+        _family.value = name
+    }
 
     /**
-     * Lista mostrada: texto (sin acentos; busca en nombre, código y familia) + filtro + orden.
+     * Lista mostrada: texto (sin acentos; busca en nombre, código y familia) + filtro, lo más urgente primero.
      * Filtrado en memoria: el inventario doméstico es pequeño y permite acentos/familia combinados.
      */
     val products: StateFlow<List<ProductUiModel>> =
-        combine(cabinetProducts, _searchQuery, _filter, _sort) { list, query, filter, sort ->
+        combine(cabinetProducts, _searchQuery, _filter, familyFilter) { list, query, filter, family ->
             val q = query.normalizeForSearch()
-            val filtered = list.filter { p ->
+            list.filter { p ->
                 val matchesQuery = q.isBlank() ||
                         p.product.name.normalizeForSearch().contains(q) ||
                         p.product.barcode.normalizeForSearch().contains(q) ||
@@ -224,21 +221,34 @@ class HomeViewModel(
                     ProductFilter.EXPIRED -> p.expiryStatus == ExpiryStatus.EXPIRED
                     ProductFilter.EMPTY -> p.expiryStatus == ExpiryStatus.EMPTY
                 }
-                matchesQuery && matchesFilter
-            }
-            when (sort) {
-                ProductSort.FAMILY -> filtered
-                // Por caducidad: perecederos por fecha primero; los no perecederos al final
-                ProductSort.EXPIRY -> filtered.sortedWith(
-                    compareBy({ it.product.isNonPerishable }, { it.product.expiryDate })
-                )
-            }
+                matchesQuery && matchesFilter &&
+                        (family == null || p.product.category.displayName == family)
+            }.sortedWith(urgencyOrder)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun onSearchQueryChange(query: String) { _searchQuery.value = query.trim() }
 
     fun onQuantityChange(product: ProductUiModel, newQuantity: Int) {
         viewModelScope.launch { updateProductQuantityUseCase(product.product.id, newQuantity.coerceAtLeast(0)) }
+    }
+
+    /** Reponer un agotado: una unidad, con la caducidad de la caja nueva (null = no caduca) */
+    fun restock(product: ProductUiModel, expiry: java.time.YearMonth?) {
+        viewModelScope.launch {
+            try {
+                addProductUseCase(
+                    product.product.copy(
+                        quantity = 1,
+                        expiryDate = expiry?.atDay(1)
+                            ?.atStartOfDay(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+                            ?: product.product.expiryDate,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+            } catch (e: Exception) {
+                _transferEvent.value = "Error al reponer el producto"
+            }
+        }
     }
 
     fun onExpiryDateChange(product: ProductUiModel, newExpiryDate: Long) {
@@ -521,6 +531,16 @@ class HomeViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    // El silencio vive en preferencias (no es observable): se relee al silenciar desde aquí
+    private val silenceChanges = MutableStateFlow(0)
+
+    /** Productos por revisar con el aviso silenciado en su estado actual */
+    val silencedIds: StateFlow<Set<Long>> = combine(expiringProducts, silenceChanges) { list, _ ->
+        list.filter { p ->
+            preferences.notifState(p.product.id)?.let { it.silenced && it.status == p.expiryStatus.name } == true
+        }.map { it.product.id }.toSet()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     /** Silenciar productos seleccionados (hasta el próximo empeoramiento) */
     fun silenceProducts(products: List<ProductUiModel>) {
         val now = System.currentTimeMillis()
@@ -530,6 +550,7 @@ class HomeViewModel(
             )
             ExpiryNotificationHelper.cancelProduct(context, p.product.id)
         }
+        silenceChanges.value++
     }
 
     /** Eliminar productos seleccionados */
@@ -646,8 +667,13 @@ class HomeViewModel(
 /** Filtro de la lista del Home (chips) */
 enum class ProductFilter { ALL, UPCOMING, EXPIRED, EMPTY }
 
-/** Orden de la lista del Home */
-enum class ProductSort { FAMILY, EXPIRY }
+/** Lo que antes caduca, primero; después lo que no caduca y al final lo agotado */
+val urgencyOrder: Comparator<ProductUiModel> = compareBy(
+    { it.expiryStatus == ExpiryStatus.EMPTY },
+    { it.product.isNonPerishable },
+    { it.product.expiryDate },
+    { it.product.name }
+)
 
 /** Normaliza para búsqueda: minúsculas y sin acentos ("Ácido" → "acido") */
 private fun String.normalizeForSearch(): String =

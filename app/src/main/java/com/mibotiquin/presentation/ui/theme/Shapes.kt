@@ -13,6 +13,6 @@ val CalmShapes = Shapes(
     medium = RoundedCornerShape(16.dp),
     // Large - full screen overlays
     large = RoundedCornerShape(28.dp),
-    // Extra large - scanner overlay
-    extraLarge = RoundedCornerShape(100.dp)
+    // Extra large - diálogos (forma por defecto de AlertDialog)
+    extraLarge = RoundedCornerShape(28.dp)
 )

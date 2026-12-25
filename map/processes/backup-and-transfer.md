@@ -30,11 +30,11 @@ Whole-cabinet last-write-wins keeps merging deterministic without per-product co
 
 ## Steps
 
-1. Export: Home/Settings calls `exportJson`, `exportAllJson`, `exportCabinetToShareFile`, `exportAllToShareFile`, or SAF `exportAllToFolder`/`exportCabinetToFolder` (`CabinetTransferManager.kt:207-348`, `HomeViewModel.kt:338-408`).
-2. Incoming file via `ACTION_VIEW`/`ACTION_SEND` → `MainActivity.handleIntent` → `incomingImportUri` → `HomeViewModel.importCabinet` → `transferManager.importAny` (`MainActivity.kt:51-60`, `AppNavHost.kt:211-218`, `HomeViewModel.kt:410-442`).
+1. Export: Home/Settings calls `exportJson`, `exportAllJson`, `exportCabinetToShareFile`, `exportAllToShareFile`, or SAF `exportAllToFolder`/`exportCabinetToFolder` (`CabinetTransferManager.kt:207-348`, `HomeViewModel.kt:348-418`).
+2. Incoming file via `ACTION_VIEW`/`ACTION_SEND` → `MainActivity.handleIntent` → `incomingImportUri` → `HomeViewModel.importCabinet` → `transferManager.importAny` (`MainActivity.kt:51-60`, `AppNavHost.kt:211-218`, `HomeViewModel.kt:420-452`).
 3. Or direct transfer: `LocalTransfer.startReceiving`/`sendTo` sends JSON over socket; receiver calls `importJson` and replies ACK (`LocalTransfer.kt:60-126`, `:208-225`; UI in `LocalTransferViewModel.kt`).
 4. `importJson` detects `[` (backup array) vs `{` (product or cabinet payload), applies merge, returns `ImportResult` (`CabinetTransferManager.kt:122-161`).
-5. On Success/MultiSuccess/ProductAdded, callers run `ExpiryCheckWorker.runCheck` immediately (`HomeViewModel.kt:413-419`, `LocalTransfer.kt:81-85`).
+5. On Success/MultiSuccess/ProductAdded, callers run `ExpiryCheckWorker.runCheck` immediately (`HomeViewModel.kt:423-429`, `LocalTransfer.kt:81-85`).
 6. Weekly `AutoBackupWorker` overwrites `mibotiquin_auto_backup.json` in the chosen SAF folder (`AutoBackupWorker.kt:18-31`).
 
 ## If you change this

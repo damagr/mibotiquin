@@ -1,48 +1,49 @@
 package com.mibotiquin.presentation.ui.screen.home
 
-import android.app.Activity
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Healing
-import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Medication
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,19 +57,23 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.mibotiquin.BuildConfig
 import com.mibotiquin.R
 import com.mibotiquin.domain.model.Cabinet
 import com.mibotiquin.domain.model.Category
+import com.mibotiquin.domain.model.ExpiryStatus
 import com.mibotiquin.domain.model.ProductUiModel
 import com.mibotiquin.presentation.ui.components.AddProductSheet
+import com.mibotiquin.presentation.ui.components.MonthYearPickerDialog
+import com.mibotiquin.presentation.ui.components.PillChip
 import com.mibotiquin.presentation.ui.components.ProductCard
 import com.mibotiquin.presentation.ui.components.SearchBar
-import androidx.compose.ui.graphics.vector.ImageVector
 
 @Composable
 fun HomeScreen(
@@ -111,17 +116,28 @@ fun HomeScreen(
     // Diálogos globales (crear/eliminar botiquín + toast de transferencias + actualización)
     // viven en AppNavHost, compartidos con Ajustes. Aquí solo: sheet de producto.
 
-    // Status bar height fijo (24dp estándar Android) en lugar de detección automática
-    val statusBarPadding = 24.dp
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val families by viewModel.families.collectAsStateWithLifecycle()
+    val familyFilter by viewModel.familyFilter.collectAsStateWithLifecycle()
+    val expiring by viewModel.expiringProducts.collectAsStateWithLifecycle()
+    val silencedIds by viewModel.silencedIds.collectAsStateWithLifecycle()
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Búsqueda plegada en el icono; al cerrarla se limpia
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    val closeSearch = {
+        searchOpen = false
+        viewModel.onSearchQueryChange("")
+    }
+    BackHandler(enabled = searchOpen, onBack = closeSearch)
+
+    var restocking by remember { mutableStateOf<ProductUiModel?>(null) }
+
+    Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
-
-            // Header: nombre botiquín + versión + ajustes (insets status bar para notches)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = statusBarPadding, start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    .padding(start = 20.dp, end = 8.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CabinetHeader(
@@ -130,144 +146,103 @@ fun HomeScreen(
                     onSelect = viewModel::selectCabinet,
                     modifier = Modifier.weight(1f)
                 )
-                // Versión: elemento separado, a la izquierda del botón de ajustes
-                Text(
-                    text = "v${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
-                IconButton(onClick = onOpenSettings) {
+                IconButton(onClick = { if (searchOpen) closeSearch() else searchOpen = true }) {
                     Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = "Ajustes",
-                        tint = MaterialTheme.colorScheme.primary
+                        imageVector = if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
+                        contentDescription = if (searchOpen) "Cerrar búsqueda" else "Buscar"
                     )
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Ajustes")
                 }
             }
 
-            // Search bar + acceso a la gestión de caducidad + añadir producto
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            if (searchOpen) {
                 SearchBar(
                     query = query,
                     onQueryChange = viewModel::onSearchQueryChange,
                     focusRequester = focusRequester,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
-                IconButton(onClick = onOpenExpiring, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.WarningAmber,
-                        contentDescription = "Productos por caducar",
-                        tint = MaterialTheme.colorScheme.tertiary
-                    )
-                }
-                IconButton(onClick = onOpenScanner, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = "Añadir producto",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+                LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            } else if (expiring.isNotEmpty()) {
+                ReviewBanner(
+                    pending = expiring.filter { it.product.id !in silencedIds },
+                    silencedCount = silencedIds.size,
+                    activeCabinetId = activeCabinet?.id,
+                    onClick = onOpenExpiring
+                )
             }
 
-            // Chips de filtro (con contadores) — combinables con la búsqueda
-            // Chip "Agotados" = lista de la compra · "Por caducar"/"Caducados" = estado de caducidad
-            val upcoming by viewModel.upcomingCount.collectAsStateWithLifecycle()
-            val expired by viewModel.expiredCount.collectAsStateWithLifecycle()
-            val empty by viewModel.emptyCount.collectAsStateWithLifecycle()
-            val activeFilter by viewModel.filter.collectAsStateWithLifecycle()
-            val activeSort by viewModel.sort.collectAsStateWithLifecycle()
-
+            // Filtros por estado y por familia — combinables con la búsqueda
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(
-                    selected = activeFilter == ProductFilter.ALL,
-                    onClick = { viewModel.setFilter(ProductFilter.ALL) },
-                    label = { Text("Todos") }
-                )
-                FilterChip(
-                    selected = activeFilter == ProductFilter.UPCOMING,
-                    onClick = { viewModel.setFilter(ProductFilter.UPCOMING) },
-                    label = { Text("Por caducar $upcoming") }
-                )
-                FilterChip(
-                    selected = activeFilter == ProductFilter.EXPIRED,
-                    onClick = { viewModel.setFilter(ProductFilter.EXPIRED) },
-                    label = { Text("Caducados $expired") }
-                )
-                FilterChip(
-                    selected = activeFilter == ProductFilter.EMPTY,
-                    onClick = { viewModel.setFilter(ProductFilter.EMPTY) },
-                    label = { Text("Agotados $empty") }
-                )
-            }
-
-            // Ordenación (Opción B): texto con el criterio activo + desplegable
-            var sortMenuOpen by remember { mutableStateOf(false) }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Ordenar:",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Box {
-                    TextButton(onClick = { sortMenuOpen = true }) {
-                        Text(
-                            if (activeSort == ProductSort.FAMILY) "Familia" else "Caducidad"
-                        )
-                        Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                    }
-                    DropdownMenu(
-                        expanded = sortMenuOpen,
-                        onDismissRequest = { sortMenuOpen = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Familia") },
-                            onClick = {
-                                viewModel.setSort(ProductSort.FAMILY)
-                                sortMenuOpen = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Caducidad") },
-                            onClick = {
-                                viewModel.setSort(ProductSort.EXPIRY)
-                                sortMenuOpen = false
-                            }
-                        )
-                    }
+                listOf(
+                    ProductFilter.ALL to "Todo",
+                    ProductFilter.UPCOMING to "Por caducar",
+                    ProductFilter.EXPIRED to "Caducados",
+                    ProductFilter.EMPTY to "Agotados"
+                ).forEach { (value, label) ->
+                    PillChip(
+                        label = label,
+                        selected = filter == value && familyFilter == null,
+                        onClick = { viewModel.setFilter(value) }
+                    )
+                }
+                if (families.size > 1) families.forEach { family ->
+                    PillChip(
+                        label = family.displayName,
+                        selected = familyFilter == family.displayName,
+                        onClick = { viewModel.setFamilyFilter(family.displayName) }
+                    )
                 }
             }
 
             ProductList(
                 products = products,
                 query = query,
-                filter = activeFilter,
-                sort = activeSort,
+                filter = filter,
                 onAddProduct = onOpenScanner,
                 onProductClick = viewModel::openEditProduct,
-                onSetQuantity = { p, q -> viewModel.onQuantityChange(p, q) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 16.dp)
+                onSetQuantity = viewModel::onQuantityChange,
+                onRestock = { product ->
+                    // Lo que no caduca se repone directamente; el resto pide la fecha de la caja nueva
+                    if (product.product.isNonPerishable) viewModel.restock(product, null)
+                    else restocking = product
+                },
+                modifier = Modifier.fillMaxSize()
             )
         }
+
+        ExtendedFloatingActionButton(
+            onClick = onOpenScanner,
+            // Material oculta el texto a los lectores de pantalla: el nombre va en el icono
+            icon = { Icon(Icons.Filled.Add, contentDescription = "Añadir producto") },
+            text = { Text("Añadir", style = MaterialTheme.typography.titleMedium) },
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(20.dp)
+        )
+    }
+
+    restocking?.let { product ->
+        MonthYearPickerDialog(
+            title = "¿Cuándo caduca la caja nueva?",
+            onConfirm = {
+                viewModel.restock(product, it)
+                restocking = null
+            },
+            onDismiss = { restocking = null }
+        )
     }
 
     // CN escaneado → siempre sheet en modo NUEVO con prefills:
@@ -349,44 +324,34 @@ private fun CabinetHeader(
     modifier: Modifier = Modifier
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-
-    if (cabinets.size <= 1 && activeCabinet != null) {
-        // Un solo botiquín: solo el nombre, sin desplegable ni versión
-        Text(
-            text = activeCabinet.name,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier
-        )
-        return
-    }
+    val canSwitch = cabinets.size > 1
 
     Box(modifier = modifier) {
-        TextButton(onClick = { expanded = true }) {
+        Row(
+            modifier = Modifier
+                .clickable(enabled = canSwitch, onClickLabel = "Cambiar botiquín") { expanded = true }
+                .defaultMinSize(minHeight = 48.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 text = activeCabinet?.name ?: "Botiquín",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .semantics { heading() }
             )
-            Icon(
-                imageVector = Icons.Filled.ArrowDropDown,
-                contentDescription = "Cambiar botiquín",
-                tint = MaterialTheme.colorScheme.primary
-            )
+            if (canSwitch) Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             cabinets.forEach { cabinet ->
                 DropdownMenuItem(
                     text = {
                         Text(
                             text = cabinet.name,
-                            color = if (cabinet.id == activeCabinet?.id)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onSurface
+                            color = if (cabinet.id == activeCabinet?.id) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface
                         )
                     },
                     onClick = {
@@ -399,15 +364,64 @@ private fun CabinetHeader(
     }
 }
 
+/** Aviso de lo que hay que revisar en todos los botiquines; discreto si ya está todo silenciado */
+@Composable
+private fun ReviewBanner(
+    pending: List<ProductUiModel>,
+    silencedCount: Int,
+    activeCabinetId: String?,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val urgent = pending.isNotEmpty()
+    val expired = pending.count { it.expiryStatus == ExpiryStatus.EXPIRED }
+    val soon = pending.size - expired
+    val title = when (pending.size) {
+        0 -> "Todo revisado"
+        1 -> "1 producto por revisar"
+        else -> "${pending.size} productos por revisar"
+    }
+    val detail = if (!urgent) {
+        if (silencedCount == 1) "1 aviso silenciado" else "$silencedCount avisos silenciados"
+    } else {
+        listOfNotNull(
+            if (expired > 0) "$expired ${if (expired == 1) "caducado" else "caducados"}" else null,
+            if (soon > 0) "$soon a punto de caducar" else null
+        ).joinToString(" y ") +
+            if (pending.any { it.product.cabinetId != activeCabinetId }) ", en todos tus botiquines" else ""
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = if (urgent) colors.tertiaryContainer else colors.surfaceVariant,
+        contentColor = if (urgent) colors.onTertiaryContainer else colors.onSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                Text(detail, style = MaterialTheme.typography.bodyMedium)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
+    }
+}
+
 @Composable
 private fun ProductList(
     products: List<ProductUiModel>,
     query: String,
     filter: ProductFilter,
-    sort: ProductSort,
     onAddProduct: () -> Unit,
     onProductClick: (ProductUiModel) -> Unit,
     onSetQuantity: (ProductUiModel, Int) -> Unit,
+    onRestock: (ProductUiModel) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (products.isEmpty()) {
@@ -415,93 +429,37 @@ private fun ProductList(
         return
     }
 
-    // Orden por caducidad → lista plana (lo que antes expira primero).
-    // Orden por familia → agrupada por familia (comportamiento de siempre).
-    if (sort == ProductSort.EXPIRY) {
-        LazyColumn(
-            modifier = modifier,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(top = 8.dp)
-        ) {
-            items(products, key = { it.product.id }) { product ->
-                ProductCard(
-                    product = product,
-                    onClick = { onProductClick(product) },
-                    onSetQuantity = { newQty -> onSetQuantity(product, newQty) }
-                )
-            }
-        }
-        return
-    }
-
-    val grouped = products.groupBy { it.product.category }
-        .toList()
-        .sortedBy { it.first.order }
+    // Por caducidad los estados de fecha van en lista plana; el resto, agrupado por familia
+    val flat = filter == ProductFilter.UPCOMING || filter == ProductFilter.EXPIRED
+    val groups: List<Pair<Category?, List<ProductUiModel>>> =
+        if (flat) listOf(null to products)
+        else products.groupBy { it.product.category }.toList().sortedBy { it.first.order }
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LazyColumn(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-        contentPadding = PaddingValues(top = 8.dp)
+        // Hueco final para que el botón flotante no tape la última fila
+        contentPadding = PaddingValues(bottom = bottomInset + 104.dp)
     ) {
-        items(grouped) { (category, categoryProducts) ->
-            CategorySection(
-                category = category,
-                products = categoryProducts,
-                onProductClick = onProductClick,
-                onSetQuantity = onSetQuantity
-            )
-        }
-    }
-}
-
-@Composable
-private fun CategorySection(
-    category: Category,
-    products: List<ProductUiModel>,
-    onProductClick: (ProductUiModel) -> Unit,
-    onSetQuantity: (ProductUiModel, Int) -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = category.icon(),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
+        // Ancla fija: al cambiar filtro o búsqueda estando arriba, la lista sigue arriba
+        item(key = "top") { Spacer(Modifier.height(1.dp)) }
+        groups.forEach { (category, items) ->
+            if (category != null) item(key = "family_${category.displayName}") {
                 Text(
                     text = category.displayName,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp)
+                        .semantics { heading() }
                 )
             }
-            Text(
-                text = products.size.toString(),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(100.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            )
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            products.forEach { product ->
+            items(items, key = { it.product.id }) { product ->
                 ProductCard(
                     product = product,
                     onClick = { onProductClick(product) },
-                    onSetQuantity = { newQty -> onSetQuantity(product, newQty) }
+                    onSetQuantity = { onSetQuantity(product, it) },
+                    onRestock = { onRestock(product) }
                 )
             }
         }
@@ -515,7 +473,7 @@ private fun EmptyState(
     onAddProduct: () -> Unit
 ) {
     // Mensaje según el filtro activo (los filtros de estado no sugieren "añadir")
-    val filteredMessage: String? = when (filter) {
+    val filteredMessage: String? = if (query.isNotBlank()) null else when (filter) {
         ProductFilter.UPCOMING -> "No hay productos próximos a caducar"
         ProductFilter.EXPIRED -> "No hay productos caducados"
         ProductFilter.EMPTY -> "No hay productos agotados"
@@ -545,7 +503,7 @@ private fun EmptyState(
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (filteredMessage == null) {
+            if (filteredMessage == null && query.isBlank()) {
                 Text(
                     text = stringResource(R.string.empty_add_first),
                     style = MaterialTheme.typography.bodyMedium,
@@ -561,31 +519,5 @@ private fun EmptyState(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Category.icon(): ImageVector = when (this) {
-    is Category.CustomCategory -> Icons.Filled.Medication
-    Category.Medicamentos -> Icons.Filled.Medication
-}
-
-// ---- Helpers ----
-
-private fun saveBackupFolder(context: Context, uri: Uri) {
-    try {
-        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        context.contentResolver.takePersistableUriPermission(uri, flags)
-        val prefs = context.getSharedPreferences("mibotiquin_prefs", Context.MODE_PRIVATE)
-        prefs.edit()
-            .putString("backup_folder_uri", uri.toString())
-            .putString(
-                "backup_folder_display_name",
-                com.mibotiquin.presentation.ui.components.getDisplayName(context.contentResolver, uri)
-            )
-            .apply()
-        android.widget.Toast.makeText(context, "Carpeta de backups actualizada", android.widget.Toast.LENGTH_SHORT).show()
-    } catch (e: Exception) {
-        android.widget.Toast.makeText(context, "Error al guardar carpeta", android.widget.Toast.LENGTH_SHORT).show()
     }
 }

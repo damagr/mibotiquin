@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -238,7 +238,6 @@ fun ScannerScreen(
     // Diálogo: permiso de cámara denegado
     if (showPermissionDialog) {
         AlertDialog(
-            shape = androidx.compose.ui.graphics.RectangleShape,
             onDismissRequest = {
                 showPermissionDialog = false
                 viewModel.onManualCnRequested()
@@ -263,7 +262,6 @@ fun ScannerScreen(
     // Picker de caducidad manual (MM/AAAA) — fallo/salto del DataMatrix
     if (showManualExpiryPicker) {
         MonthYearPickerDialog(
-            initial = java.time.YearMonth.now().plusYears(1),
             onConfirm = { ym ->
                 showManualExpiryPicker = false
                 viewModel.onManualExpiry(ym.year, ym.monthValue)
@@ -367,7 +365,7 @@ private fun ScannerControls(
             onClick = onBack,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(top = statusBarPadding + 24.dp, start = 20.dp)
+                .padding(top = statusBarPadding + 8.dp, start = 20.dp)
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -379,7 +377,7 @@ private fun ScannerControls(
             onClick = onTorchToggle,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = statusBarPadding + 24.dp, end = 20.dp)
+                .padding(top = statusBarPadding + 8.dp, end = 20.dp)
         ) {
             Icon(
                 imageVector = if (isTorchOn) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
@@ -395,6 +393,7 @@ private fun ScannerControls(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -442,7 +441,7 @@ private fun ChooseInputScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = statusBarPadding + 24.dp, start = 24.dp, end = 24.dp, bottom = 24.dp),
+            .padding(top = statusBarPadding + 8.dp, start = 24.dp, end = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
