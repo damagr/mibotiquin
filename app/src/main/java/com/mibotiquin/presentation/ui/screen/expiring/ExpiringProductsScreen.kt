@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -23,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,6 +56,7 @@ fun ExpiringProductsScreen(
     val cabinets by viewModel.cabinets.collectAsStateWithLifecycle()
     // Selección persistente (sobrevive rotación): Set<Long> serializable
     var selectedIds by rememberSaveable { mutableStateOf(emptySet<Long>()) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     val toggleSelection: (Long) -> Unit = { id ->
         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
     }
@@ -180,10 +184,7 @@ fun ExpiringProductsScreen(
                     Text("Mantener")
                 }
                 Button(
-                    onClick = {
-                        viewModel.deleteProducts(selectedProducts)
-                        selectedIds = emptySet()
-                    },
+                    onClick = { showDeleteConfirm = true },
                     enabled = selectedProducts.isNotEmpty(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
@@ -192,6 +193,33 @@ fun ExpiringProductsScreen(
                 ) {
                     Text("Eliminar")
                 }
+            }
+
+            // Confirmación del borrado en lote (mismo patrón que el borrado individual)
+            if (showDeleteConfirm && selectedProducts.isNotEmpty()) {
+                val what = selectedProducts.singleOrNull()?.let { "\"${it.product.name}\"" }
+                    ?: "${selectedProducts.size} productos"
+                AlertDialog(
+                    onDismissRequest = { showDeleteConfirm = false },
+                    shape = RectangleShape,
+                    title = { Text("Eliminar productos") },
+                    text = { Text("¿Eliminar $what? Esta acción no se puede deshacer.") },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showDeleteConfirm = false
+                                viewModel.deleteProducts(selectedProducts)
+                                selectedIds = emptySet()
+                            },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) { Text("Eliminar") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancelar") }
+                    }
+                )
             }
         }
     }

@@ -14,7 +14,7 @@ The subject is the repo at `../` (source of truth). The map is a record library 
 - **leftover** — still present, not on the main path:
   - `GetEmptyCountUseCase`, `GetExpiredCountUseCase`, `GetExpiringSoonCountUseCase` (`domain/usecase/ProductUseCases.kt:73-83`) have no caller; the Home counters filter in memory.
   - `PreferencesManager.KEY_NOTIF_COOLDOWN_DAYS` (`di/PreferencesManager.kt:113`) is unused after the monthly cadence replaced cooldown days.
-  - `ScannerViewModel.goManualAfterCimaConcept` (`presentation/ui/screen/scanner/ScannerViewModel.kt:148`) is a no-op.
+  - `ScannerViewModel.goManualAfterCimaConcept` (`presentation/ui/screen/scanner/ScannerViewModel.kt:161`) is a no-op.
 - **ghost** — filed but not wired:
   - `convert_svg_to_vectordrawable.py` is a one-off icon generator with hardcoded absolute paths; do not treat it as a build step.
 

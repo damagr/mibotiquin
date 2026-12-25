@@ -80,6 +80,7 @@ fun ScannerScreen(
     val cn by viewModel.cn.collectAsStateWithLifecycle()
     val cimaName by viewModel.cimaName.collectAsStateWithLifecycle()
     val cimaFound by viewModel.cimaFound.collectAsStateWithLifecycle()
+    val cimaError by viewModel.cimaError.collectAsStateWithLifecycle()
     val prospectoUrl by viewModel.prospectoUrl.collectAsStateWithLifecycle()
     val dmExpiry by viewModel.dmExpiry.collectAsStateWithLifecycle()
     val dmConfirmed by viewModel.dmConfirmed.collectAsStateWithLifecycle()
@@ -101,8 +102,11 @@ fun ScannerScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        hasCameraPermission = granted
         if (!granted) showPermissionDialog = true
     }
+    // Sin permiso, las etapas de cámara quedarían en blanco → se sigue el camino manual
+    val cameraReady = viewModel.useCamera && hasCameraPermission
 
     LaunchedEffect(Unit) {
         if (viewModel.useCamera && !hasCameraPermission) {
@@ -124,7 +128,7 @@ fun ScannerScreen(
     Box(modifier = Modifier.fillMaxSize()) {
 
         // Capa de cámara SOLO en etapas de lectura con permiso y cámara activada
-        val showCamera = hasCameraPermission && viewModel.useCamera &&
+        val showCamera = cameraReady &&
                 (step == ScanStep.ReadCn || step == ScanStep.ReadDataMatrix)
 
         if (showCamera) {
@@ -193,7 +197,7 @@ fun ScannerScreen(
             ScanStep.ManualCn -> {
                 ManualCnScreen(
                     onConfirm = viewModel::onManualCnEntered,
-                    onCancel = if (viewModel.useCamera) viewModel::onRescan else onBack
+                    onCancel = if (cameraReady) viewModel::onRescan else onBack
                 )
             }
 
@@ -206,9 +210,10 @@ fun ScannerScreen(
                     cn = cn,
                     cimaName = cimaName,
                     cimaFound = cimaFound,
+                    cimaError = cimaError,
                     onContinue = {
-                        if (!viewModel.onContinueAfterCima()) {
-                            // Cámara OFF → formulario directo con nombre CIMA
+                        if (!cameraReady || !viewModel.onContinueAfterCima()) {
+                            // Cámara OFF o sin permiso → formulario directo con nombre CIMA
                             onScanComplete(cn ?: "", cimaName, null, prospectoUrl)
                         }
                         // cámara ON → el VM ya pasó a DataMatrix
@@ -216,7 +221,12 @@ fun ScannerScreen(
                     onManualProduct = {
                         onScanComplete(cn ?: "", null, null, null)
                     },
-                    onRescan = viewModel::onRescan,
+                    onRetry = viewModel::onRetryCima,
+                    onRescan = if (viewModel.useCamera && !cameraReady) {
+                        viewModel::onManualCnRequested
+                    } else {
+                        viewModel::onRescan
+                    },
                     onCancel = onBack
                 )
             }
@@ -229,7 +239,10 @@ fun ScannerScreen(
     if (showPermissionDialog) {
         AlertDialog(
             shape = androidx.compose.ui.graphics.RectangleShape,
-            onDismissRequest = { showPermissionDialog = false },
+            onDismissRequest = {
+                showPermissionDialog = false
+                viewModel.onManualCnRequested()
+            },
             title = { Text(stringResource(R.string.scanner_permission_title)) },
             text = { Text(stringResource(R.string.scanner_permission_message)) },
             confirmButton = {
@@ -531,8 +544,10 @@ private fun CnResultScreen(
     cn: String?,
     cimaName: String?,
     cimaFound: Boolean,
+    cimaError: Boolean,
     onContinue: () -> Unit,
     onManualProduct: () -> Unit,
+    onRetry: () -> Unit,
     onRescan: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -560,6 +575,19 @@ private fun CnResultScreen(
                 text = "CN: ${cn ?: ""}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else if (cimaError) {
+            Text(
+                text = "No se pudo consultar CIMA",
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Comprueba la conexión y reinténtalo, o introduce el producto a mano (CN ${cn ?: ""}).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(vertical = 8.dp)
             )
         } else {
             Text(
@@ -589,6 +617,14 @@ private fun CnResultScreen(
                         .padding(vertical = 4.dp)
                 ) { Text("Continuar") }
             } else {
+                if (cimaError) {
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                    ) { Text("Reintentar") }
+                }
                 Button(
                     onClick = onManualProduct,
                     modifier = Modifier

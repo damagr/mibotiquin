@@ -23,15 +23,16 @@ Input is a barcode/CN (camera or manual) or the manual form fields. Movement is 
 
 ## Why this shape
 
-The same physical box is identified by barcode (or name when blank) + cabinet + expiry + family + non-perishable; dedupe is in the repository, not a unique DB index, so multiple boxes with different expiry/family remain separate rows (`ProductEntity.kt:9-11`, `ProductRepositoryImpl.kt:152-194`). Scanner lookup failure still lets the user continue manually (`ScannerViewModel.kt:127-129`).
+The same physical box is identified by barcode (or name when blank) + cabinet + expiry + family + non-perishable; dedupe is in the repository, not a unique DB index, so multiple boxes with different expiry/family remain separate rows (`ProductEntity.kt:9-11`, `ProductRepositoryImpl.kt:152-194`). Scanner lookup failure still lets the user continue manually (`ScannerViewModel.kt:135-141`).
 
 ## Steps
 
-1. Scanner reads EAN/GTIN/DataMatrix or manual CN; parses GS1 and CN (`ScannerViewModel.kt:73-130`, `Gs1Parser.kt:23-110`).
+1. Scanner reads EAN/GTIN/DataMatrix or manual CN; parses GS1 and CN (`ScannerViewModel.kt:77-143`, `Gs1Parser.kt:23-110`).
 2. Scanner returns CN/name/expiry/prospecto to Home via previous back stack `savedStateHandle` (`AppNavHost.kt:133-146`).
 3. User confirms in `AddProductSheet`; `HomeViewModel.addProduct` builds `Product` with the active cabinet id (`HomeViewModel.kt:252-281`).
 4. Repository looks up same entry by barcode or name; if found and new, adds quantity; if editing into another row, merges and deletes the edited row (`ProductRepositoryImpl.kt:152-194`).
-5. On merge, Home shows `Ya tenías este producto...` toast (`HomeViewModel.kt:272-275`).
+5. "Guardar y añadir otro" keeps the sheet open but clears barcode, prospecto and scanned expiry, so the next product cannot merge into the previous one (`currentBarcode` in `AddProductSheet.kt`).
+6. On merge, Home shows `Ya tenías este producto...` toast (`HomeViewModel.kt:272-275`).
 
 ## If you change this
 

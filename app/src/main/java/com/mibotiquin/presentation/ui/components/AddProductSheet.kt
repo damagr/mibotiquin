@@ -83,6 +83,9 @@ fun AddProductSheet(
     var name by rememberSaveable {
         mutableStateOf(existing?.product?.name ?: prefillName ?: "")
     }
+    // Código del producto en curso: se vacía tras "Guardar y añadir otro" para que el siguiente
+    // no herede el código del anterior (se fusionaría con él al guardar)
+    var currentBarcode by rememberSaveable { mutableStateOf(barcode) }
     // Categoría como String (serializable): CustomCategory es data class no-Serializable,
     // guardar el objeto en rememberSaveable crashearía al serializar el estado
     var categoryDisplayName by rememberSaveable {
@@ -172,7 +175,7 @@ fun AddProductSheet(
                         }
                     }
                 }
-                if (barcode.isBlank()) {
+                if (currentBarcode.isBlank()) {
                     Text(
                         text = "Sin código de barras",
                         style = MaterialTheme.typography.bodySmall,
@@ -180,13 +183,13 @@ fun AddProductSheet(
                     )
                 } else {
                     Text(
-                        text = "Código: $barcode",
+                        text = "Código: $currentBarcode",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 // Chip "Prospecto" si tenemos la URL exacta de CIMA (docs tipo 2)
-                if (prefillProspectoUrl != null) {
+                if (prefillProspectoUrl != null && currentBarcode.isNotBlank()) {
                     FilterChip(
                         selected = false,
                         onClick = {
@@ -313,7 +316,7 @@ fun AddProductSheet(
                 Button(
                     onClick = {
                         onSave(
-                            barcode,
+                            currentBarcode,
                             name.trim(),
                             category,
                             quantity,
@@ -334,7 +337,7 @@ fun AddProductSheet(
                     OutlinedButton(
                         onClick = {
                             onSaveAndContinue(
-                                barcode,
+                                currentBarcode,
                                 name.trim(),
                                 category,
                                 quantity,
@@ -343,11 +346,13 @@ fun AddProductSheet(
                                     .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
                                 isNonPerishable
                             )
-                            // Limpiar el formulario (se conserva la familia elegida)
+                            // Limpiar el formulario (se conserva la familia elegida).
+                            // Código y caducidad leídos eran del producto ya guardado
+                            currentBarcode = ""
                             name = ""
                             quantity = 1
                             isNonPerishable = false
-                            expiryMonth = defaultExpiryMonth.toString()
+                            expiryMonth = YearMonth.now(ZoneId.systemDefault()).plusYears(1).toString()
                         },
                         enabled = name.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()

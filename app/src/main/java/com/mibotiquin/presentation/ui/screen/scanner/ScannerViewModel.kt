@@ -47,6 +47,10 @@ class ScannerViewModel(
     private val _cimaFound = MutableStateFlow(false)
     val cimaFound: StateFlow<Boolean> = _cimaFound.asStateFlow()
 
+    /** true cuando no se pudo consultar CIMA (sin conexión, error del servidor) */
+    private val _cimaError = MutableStateFlow(false)
+    val cimaError: StateFlow<Boolean> = _cimaError.asStateFlow()
+
     private val _dmExpiry = MutableStateFlow<String?>(null)  // "yyyy-MM"
     val dmExpiry: StateFlow<String?> = _dmExpiry.asStateFlow()
 
@@ -97,11 +101,17 @@ class ScannerViewModel(
         CnExtractor.fromManual(input)?.let { validateCn(it) }
     }
 
+    /** Repetir la consulta del mismo CN tras un fallo de conexión */
+    fun onRetryCima() {
+        _cn.value?.let { validateCn(it) }
+    }
+
     private fun validateCn(cn: String) {
         _cn.value = cn
         _step.value = ScanStep.ConsultingCima
         _cimaName.value = null
         _cimaFound.value = false
+        _cimaError.value = false
         _prospectoUrl.value = null
 
         viewModelScope.launch {
@@ -119,10 +129,13 @@ class ScannerViewModel(
                 } else {
                     _cimaName.value = null
                     _cimaFound.value = false
+                    // CN inexistente = 204 sin cuerpo (o 404); otro código es fallo del servicio
+                    _cimaError.value = !response.isSuccessful && response.code() != 404
                 }
             } catch (_: Exception) {
                 _cimaName.value = null
                 _cimaFound.value = false
+                _cimaError.value = true
             }
             // Siempre avanzar de etapa: CnResult muestra el resultado (encontrado o no)
             _step.value = ScanStep.CnResult
