@@ -54,7 +54,7 @@
                 <data android:scheme="file" />
                 <data android:mimeType="application/json" />
             </intent-filter>
-            <!-- "Compartir con Mi Botiquín" (share sheet) → import -->
+            <!-- "Compartir con MiBotiquín" (share sheet) → import -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

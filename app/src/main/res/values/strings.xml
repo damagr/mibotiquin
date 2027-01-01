@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Mi Botiquín</string>
+    <string name="app_name">MiBotiquín</string>
     <string name="shortcut_add">Añadir producto</string>
     <string name="shortcut_review">Por revisar</string>
 </resources>

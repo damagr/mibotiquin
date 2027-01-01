@@ -41,7 +41,7 @@ class LocalTransfer(
     private var serverScope: CoroutineScope? = null
     private var serverSocket: ServerSocket? = null
 
-    /** Dispositivo Mi Botiquín descubierto en la red */
+    /** Dispositivo MiBotiquín descubierto en la red */
     data class DiscoveredDevice(val name: String, val host: InetAddress?, val port: Int)
 
     sealed class TransferResult {
@@ -147,7 +147,7 @@ class LocalTransfer(
         }
         registrationListener = listener
         val serviceInfo = NsdServiceInfo().apply {
-            serviceName = "Mi Botiquín · ${Build.MODEL}".take(63)
+            serviceName = "MiBotiquín · ${Build.MODEL}".take(63)
             setServiceType(SERVICE_TYPE)
             setPort(port)
         }

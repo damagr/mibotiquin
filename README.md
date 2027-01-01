@@ -1,10 +1,10 @@
-# Mi Botiquín 🏥
+# MiBotiquín 🏥
 
 > **Inventario de confianza** para tu botiquín doméstico. Se abre en momentos de necesidad y te da calma, orden y rapidez absoluta.
 
 ## ¿Qué hace?
 
-Mi Botiquín lleva la cuenta de todo lo que tienes en casa: medicinas, vendas, tiritas… Escaneas la caja y la app rellena casi todo por ti. Te avisa cuando algo está a punto de caducar, y cuando algo se agota, te prepara la lista de la compra.
+MiBotiquín lleva la cuenta de todo lo que tienes en casa: medicinas, vendas, tiritas… Escaneas la caja y la app rellena casi todo por ti. Te avisa cuando algo está a punto de caducar, y cuando algo se agota, te prepara la lista de la compra.
 
 ## ✨ Características principales
 

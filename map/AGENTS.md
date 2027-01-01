@@ -1,6 +1,6 @@
-# Mi Botiquín map
+# MiBotiquín map
 
-Agent-facing system map of the Mi Botiquín Android repo. Read a card before editing the area it covers; the card cites `path:line` and names what else moves.
+Agent-facing system map of the MiBotiquín Android repo. Read a card before editing the area it covers; the card cites `path:line` and names what else moves.
 
 ## Where to go
 

@@ -1,4 +1,4 @@
-# Mi Botiquín
+# MiBotiquín
 
 Android/Kotlin app (Compose, Room, WorkManager) for a household medicine cabinet; offline first, Spanish UI. Version lives in `app/build.gradle.kts` (`versionName`, `versionCode`).
 

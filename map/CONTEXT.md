@@ -1,4 +1,4 @@
-# Mi Botiquín map - how to walk it
+# MiBotiquín map - how to walk it
 
 The subject is the repo at `../` (source of truth). The map is a record library of nouns under `objects/` plus verbs under `processes/`, with a change-impact index in `effects/`. Cards cite the source; the source wins any disagreement.
 
@@ -28,7 +28,7 @@ The subject is the repo at `../` (source of truth). The map is a record library 
 | expiry | `Product.expiryDate` (epoch millis; 0 when non-perishable) → `Product.expiryStatus` (`ExpiryStatus`) |
 | backup / share JSON | `TransferPayload` (one cabinet), `ProductPayload` (one product), `List<TransferPayload>` (full backup) in `CabinetTransferManager` |
 
-Android app name is "Mi Botiquín"; repo/package/applicationId is `mibotiquin` / `com.mibotiquin`.
+Android app name is "MiBotiquín"; repo/package/applicationId is `mibotiquin` / `com.mibotiquin`.
 
 ## Checks
 

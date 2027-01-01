@@ -86,7 +86,7 @@ private fun Progress(step: SetupStep) {
 @Composable
 private fun CameraStep(onChoose: (Boolean) -> Unit) {
     StepPage(
-        title = "Mi Botiquín",
+        title = "MiBotiquín",
         onBack = null,
         actions = {
             PrimaryButton("Escanear con la cámara", onClick = { onChoose(true) })
